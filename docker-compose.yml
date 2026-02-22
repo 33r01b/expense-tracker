@@ -1,0 +1,28 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: expense_tracker
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - pgdata:/var/lib/postgresql
+    ports:
+      - "5432:5432"
+    restart: always
+
+  migrate:
+    image: migrate/migrate
+    user: 1000:1000
+    volumes:
+      - ./db/migrations:/migrations
+    depends_on:
+      - postgres
+    entrypoint: ["migrate"]
+    profiles: ["tools"]
+    restart: no
+
+volumes:
+  pgdata:
