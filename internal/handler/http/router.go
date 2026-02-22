@@ -1,8 +1,7 @@
 package http
 
 import (
-	"33r01b/expense-tracker/internal/config"
-	"fmt"
+	"context"
 	"log/slog"
 	"net/http"
 
@@ -10,12 +9,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 )
 
-type Router struct {
-	Port    int
-	Handler http.Handler
-}
-
-func NewRouter(cfg *config.AppConfig) *Router {
+func NewRouter(ctx context.Context) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
@@ -25,14 +19,5 @@ func NewRouter(cfg *config.AppConfig) *Router {
 		}
 	})
 
-	return &Router{Port: cfg.Port, Handler: r}
-}
-
-func (r Router) Run() error {
-	err := http.ListenAndServe(fmt.Sprintf(":%d", r.Port), r.Handler)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return r
 }
