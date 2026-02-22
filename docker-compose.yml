@@ -17,7 +17,7 @@ services:
     image: migrate/migrate
     user: 1000:1000
     volumes:
-      - ./db/migrations:/migrations
+      - ./migrations:/migrations
     depends_on:
       - postgres
     entrypoint: ["migrate"]
