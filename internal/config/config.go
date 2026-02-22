@@ -14,8 +14,9 @@ type Config struct {
 }
 
 type AppConfig struct {
-	Env string `env:"APP_ENV" env-default:"dev"` // dev|prod|test
-	TZ  string `env:"APP_TZ" env-default:"UTC"`
+	Env  string `env:"APP_ENV" env-default:"dev"` // dev|prod|test
+	TZ   string `env:"APP_TZ" env-default:"UTC"`
+	Port int    `env:"APP_PORT" env-default:"3000"`
 }
 
 type DatabaseConfig struct {
