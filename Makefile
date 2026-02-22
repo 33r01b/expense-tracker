@@ -5,7 +5,7 @@ run:
 	go run ./cmd/api
 
 test:
-	go test ./...
+	CONFIG_PATH=test.env go test ./...
 
 lint:
 	golangci-lint run
