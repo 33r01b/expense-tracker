@@ -2,16 +2,22 @@ package bootstrap
 
 import (
 	"33r01b/expense-tracker/internal/config"
+	"log"
 	"time"
 )
 
-func Bootstrap(cfg *config.Config) error {
-	err := setAppTimezone(cfg.App.TZ)
+func Bootstrap() (*config.Config, error) {
+	cfg, err := config.Load()
 	if err != nil {
-		return err
+		log.Fatalf("failed to load config: %v", err)
 	}
 
-	return nil
+	err = setAppTimezone(cfg.App.TZ)
+	if err != nil {
+		return nil, err
+	}
+
+	return cfg, nil
 }
 
 func setAppTimezone(tz string) error {

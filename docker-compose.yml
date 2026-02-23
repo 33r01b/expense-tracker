@@ -13,6 +13,18 @@ services:
       - "5432:5432"
     restart: always
 
+  postgres-test:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: expense_tracker
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - "5433:5432"
+    restart: always
+
   migrate:
     image: migrate/migrate
     user: 1000:1000

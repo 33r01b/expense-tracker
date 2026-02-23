@@ -15,7 +15,7 @@ func New(cfg *config.AppConfig, h http.Handler) *Server {
 	return &Server{Port: cfg.Port, Handler: h}
 }
 
-func (s Server) Run() error {
+func (s *Server) Run() error {
 	err := http.ListenAndServe(fmt.Sprintf(":%d", s.Port), s.Handler)
 	if err != nil {
 		return err

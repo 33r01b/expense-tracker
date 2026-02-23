@@ -2,32 +2,34 @@ package main
 
 import (
 	"33r01b/expense-tracker/internal/bootstrap"
-	"33r01b/expense-tracker/internal/config"
 	"33r01b/expense-tracker/internal/handler/http"
 	"33r01b/expense-tracker/internal/platform/db"
 	"33r01b/expense-tracker/internal/platform/httpserver"
+	"33r01b/expense-tracker/internal/repository/postgres"
+	"33r01b/expense-tracker/internal/service"
 	"context"
 	"log"
 )
 
 func main() {
-	cfg, err := config.Load()
-	if err != nil {
-		log.Fatalf("failed to load config: %v", err)
-	}
-
-	err = bootstrap.Bootstrap(cfg)
+	cfg, err := bootstrap.Bootstrap()
 	if err != nil {
 		log.Fatalf("failed to bootstrap app: %v", err)
 	}
 
-	conn, err := db.NewPostgresConnection(context.Background(), &cfg.DB)
+	pool, err := db.NewPostgresConnection(context.Background(), &cfg.DB)
 	if err != nil {
 		log.Fatalf("Unable to connect to database: %v", err)
 	}
-	defer conn.Close(context.Background())
+	defer pool.Close()
 
-	r := http.NewRouter(context.TODO())
+	accountRepo := postgres.NewAccountRepository(pool)
+	accountManager := service.NewAccountManager(accountRepo)
+
+	r := http.NewRouter(
+		context.TODO(),
+		http.NewAccountHandler(accountManager),
+	)
 
 	s := httpserver.New(&cfg.App, r)
 	if err = s.Run(); err != nil {
