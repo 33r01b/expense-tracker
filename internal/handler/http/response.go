@@ -2,8 +2,14 @@ package http
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security/auth"
 	"time"
 )
+
+type CreateAccountResponse struct {
+	Account AccountResponse
+	Token   AuthTokenResponse
+}
 
 type AccountResponse struct {
 	Uuid      string    `json:"uuid"`
@@ -23,8 +29,16 @@ func NewAccountResponse(a *domain.Account) AccountResponse {
 	}
 }
 
-type TokenResponse struct {
+type AuthTokenResponse struct {
 	AccessToken string `json:"access_token"`
 	TokenType   string `json:"token_type"`
 	Exp         int64  `json:"exp"`
+}
+
+func NewAuthTokenResponse(t *auth.Token) AuthTokenResponse {
+	return AuthTokenResponse{
+		AccessToken: t.AccessToken,
+		TokenType:   t.TokenType,
+		Exp:         t.Exp,
+	}
 }

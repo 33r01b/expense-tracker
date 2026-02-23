@@ -6,6 +6,7 @@ import (
 	"33r01b/expense-tracker/internal/platform/db"
 	"33r01b/expense-tracker/internal/platform/httpserver"
 	"33r01b/expense-tracker/internal/repository/postgres"
+	"33r01b/expense-tracker/internal/security"
 	"33r01b/expense-tracker/internal/service"
 	"context"
 	"log"
@@ -30,10 +31,12 @@ func main() {
 
 	accountRepo := postgres.NewAccountRepository(pool)
 	accountManager := service.NewAccountManager(accountRepo)
+	securityManager := security.NewManager(&cfg.Security)
 
 	r := http.NewRouter(
-		cfg,
-		http.NewAccountHandler(accountManager),
+		securityManager,
+		http.NewAuthHandler(accountManager, securityManager),
+		http.NewAccountHandler(accountManager, securityManager),
 	)
 
 	s := httpserver.New(&cfg.App, r)

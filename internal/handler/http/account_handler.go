@@ -2,6 +2,7 @@ package http
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security"
 	"33r01b/expense-tracker/internal/service"
 	"errors"
 	"fmt"
@@ -10,11 +11,15 @@ import (
 )
 
 type AccountHandler struct {
-	accountManager *service.AccountManager
+	accountManager  *service.AccountManager
+	securityManager *security.Manager
 }
 
-func NewAccountHandler(accountManager *service.AccountManager) *AccountHandler {
-	return &AccountHandler{accountManager: accountManager}
+func NewAccountHandler(
+	accountManager *service.AccountManager,
+	securityManager *security.Manager,
+) *AccountHandler {
+	return &AccountHandler{accountManager: accountManager, securityManager: securityManager}
 }
 
 func (ah *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -25,11 +30,18 @@ func (ah *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	passwordHash, err := ah.securityManager.HashPassword(req.Password)
+	if err != nil {
+		slog.ErrorContext(ctx, fmt.Sprintf("failed to hash account password, error: %v", err))
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
+
 	a, err := ah.accountManager.CreateAccount(ctx, service.CreateAccountInput{
-		FirstName:     req.FirstName,
-		LastName:      req.LastName,
-		Email:         req.Email,
-		PlainPassword: req.Password,
+		FirstName:    req.FirstName,
+		LastName:     req.LastName,
+		Email:        req.Email,
+		PasswordHash: passwordHash,
 	})
 	if err != nil {
 		slog.ErrorContext(ctx, fmt.Sprintf("failed to create account, error: %v", err))
@@ -37,7 +49,17 @@ func (ah *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, NewAccountResponse(a))
+	token, err := ah.securityManager.GenerateToken(a.Uuid)
+	if err != nil {
+		slog.ErrorContext(ctx, fmt.Sprintf("failed to generate token, after account was created, error: %v", err))
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, CreateAccountResponse{
+		Account: NewAccountResponse(a),
+		Token:   NewAuthTokenResponse(token),
+	})
 }
 
 func (ah *AccountHandler) Get(w http.ResponseWriter, r *http.Request) {

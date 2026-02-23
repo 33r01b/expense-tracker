@@ -2,7 +2,6 @@ package service
 
 import (
 	"33r01b/expense-tracker/internal/domain"
-	"33r01b/expense-tracker/internal/security/password"
 	"context"
 	"errors"
 	"testing"
@@ -11,8 +10,8 @@ import (
 )
 
 type accountRepoMock struct {
-	saveFn      func(ctx context.Context, a *domain.Account) error
-	getByUuidFn func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error)
+	saveFn       func(ctx context.Context, a *domain.Account) error
+	getByUuidFn  func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error)
 	getByEmailFn func(ctx context.Context, email string) (*domain.Account, error)
 }
 
@@ -42,10 +41,10 @@ func (m *accountRepoMock) GetByEmail(ctx context.Context, email string) (*domain
 func TestAccountManager_CreateAccount_Success(t *testing.T) {
 	ctx := context.Background()
 	in := CreateAccountInput{
-		FirstName:     "John",
-		LastName:      "Doe",
-		Email:         "john.doe@test.com",
-		PlainPassword: "securePassword123!",
+		FirstName:    "John",
+		LastName:     "Doe",
+		Email:        "john.doe@test.com",
+		PasswordHash: "hash",
 	}
 
 	var gotCtx context.Context
@@ -90,26 +89,15 @@ func TestAccountManager_CreateAccount_Success(t *testing.T) {
 	if account.PasswordHash == "" {
 		t.Fatal("PasswordHash is empty")
 	}
-	if account.PasswordHash == in.PlainPassword {
-		t.Fatal("PasswordHash must not equal plain password")
-	}
-
-	ok, err := password.Compare(account.PasswordHash, in.PlainPassword)
-	if err != nil {
-		t.Fatalf("password.Compare() error = %v", err)
-	}
-	if !ok {
-		t.Fatal("password.Compare() = false, want true")
-	}
 }
 
 func TestAccountManager_CreateAccount_RepoError(t *testing.T) {
 	ctx := context.Background()
 	in := CreateAccountInput{
-		FirstName:     "Jane",
-		LastName:      "Doe",
-		Email:         "jane.doe@test.com",
-		PlainPassword: "password123",
+		FirstName:    "Jane",
+		LastName:     "Doe",
+		Email:        "jane.doe@test.com",
+		PasswordHash: "password123",
 	}
 	wantErr := errors.New("save failed")
 

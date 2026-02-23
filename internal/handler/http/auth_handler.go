@@ -1,10 +1,8 @@
 package http
 
 import (
-	"33r01b/expense-tracker/internal/config"
 	"33r01b/expense-tracker/internal/domain"
-	"33r01b/expense-tracker/internal/security/auth"
-	"33r01b/expense-tracker/internal/security/password"
+	"33r01b/expense-tracker/internal/security"
 	"33r01b/expense-tracker/internal/service"
 	"errors"
 	"fmt"
@@ -13,12 +11,12 @@ import (
 )
 
 type AuthHandler struct {
-	cfg            *config.SecurityConfig
-	accountManager *service.AccountManager
+	accountManager  *service.AccountManager
+	securityManager *security.Manager
 }
 
-func NewAuthHandler(cfg *config.SecurityConfig, accountManager *service.AccountManager) *AuthHandler {
-	return &AuthHandler{cfg: cfg, accountManager: accountManager}
+func NewAuthHandler(accountManager *service.AccountManager, securityManager *security.Manager) *AuthHandler {
+	return &AuthHandler{securityManager: securityManager, accountManager: accountManager}
 }
 
 func (ah *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
@@ -42,7 +40,7 @@ func (ah *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	isSamePassword, err := password.Compare(a.PasswordHash, req.Password)
+	isSamePassword, err := ah.securityManager.ComparePassword(a.PasswordHash, req.Password)
 	if err != nil {
 		slog.ErrorContext(ctx, fmt.Sprintf("failed to compare password for login, error: %v", err))
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
@@ -54,17 +52,12 @@ func (ah *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	j := auth.NewJWT(ah.cfg)
-	token, exp, err := j.GenerateToken(a.Uuid)
+	token, err := ah.securityManager.GenerateToken(a.Uuid)
 	if err != nil {
 		slog.ErrorContext(ctx, fmt.Sprintf("failed to generate token for login, error: %v", err))
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
 
-	writeJSON(w, http.StatusOK, TokenResponse{
-		AccessToken: token,
-		TokenType:   "Bearer",
-		Exp:         exp,
-	})
+	writeJSON(w, http.StatusOK, NewAuthTokenResponse(token))
 }

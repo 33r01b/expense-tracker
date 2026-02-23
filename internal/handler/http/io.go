@@ -38,16 +38,10 @@ func parseUUIDFromURLParam(w http.ResponseWriter, r *http.Request, key string) (
 		return zero, false
 	}
 
-	err := uuid.Validate(u)
-	if err != nil {
-		http.Error(w, "invalid uuid", http.StatusBadRequest)
-		return zero, false
-	}
-
 	uid, err := uuid.Parse(u)
 	if err != nil {
 		slog.ErrorContext(ctx, fmt.Sprintf("failed to parse uuid: %v", err))
-		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		http.Error(w, "invalid uuid", http.StatusBadRequest)
 		return zero, false
 	}
 
@@ -58,19 +52,9 @@ func parseAccountUuidFromContext(r *http.Request) (uuid.UUID, bool) {
 	ctx := r.Context()
 	var zero uuid.UUID
 
-	uid, ok := r.Context().Value(auth.AccountUuidContextKey).(string)
+	accountUuid, ok := r.Context().Value(auth.AccountUuidContextKey).(uuid.UUID)
 	if !ok {
-		slog.ErrorContext(ctx, "account uuid not found in context")
-		return zero, false
-	}
-
-	if err := uuid.Validate(uid); err != nil {
-		return zero, false
-	}
-
-	accountUuid, err := uuid.Parse(uid)
-	if err != nil {
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to parse account uuid: %v", err))
+		slog.ErrorContext(ctx, "account uuid missing or invalid type in context")
 		return zero, false
 	}
 

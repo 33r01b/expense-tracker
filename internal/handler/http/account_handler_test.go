@@ -3,6 +3,7 @@ package http
 import (
 	"33r01b/expense-tracker/internal/config"
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security"
 	"33r01b/expense-tracker/internal/security/auth"
 	"33r01b/expense-tracker/internal/service"
 	"context"
@@ -51,23 +52,30 @@ func newTestRouter(repo *accountRepoMock) (*config.Config, http.Handler) {
 			JWTLifetime:  15 * time.Minute,
 		},
 	}
-	h := NewAccountHandler(service.NewAccountManager(repo))
-	return cfg, NewRouter(cfg, h)
+
+	am := service.NewAccountManager(repo)
+	sm := security.NewManager(&cfg.Security)
+
+	return cfg, NewRouter(
+		sm,
+		NewAuthHandler(am, sm),
+		NewAccountHandler(am, sm),
+	)
 }
 
 func makeAuthHeader(t *testing.T, cfg *config.Config, uid uuid.UUID) string {
 	t.Helper()
 
-	token, _, err := auth.NewJWT(&cfg.Security).GenerateToken(uid)
+	token, err := auth.NewJWT(&cfg.Security).GenerateToken(uid)
 	if err != nil {
 		t.Fatalf("GenerateToken() error = %v", err)
 	}
 
-	return "Bearer " + token
+	return token.TokenType + " " + token.AccessToken
 }
 
 func TestAccountHandler_Create(t *testing.T) {
-	t.Run("returns 201 and account response", func(t *testing.T) {
+	t.Run("returns 200 and create account response", func(t *testing.T) {
 		now := time.Date(2026, time.February, 23, 10, 0, 0, 0, time.UTC)
 		uid := uuid.New()
 
@@ -98,25 +106,34 @@ func TestAccountHandler_Create(t *testing.T) {
 			t.Fatalf("Content-Type = %q, want %q", got, "application/json")
 		}
 
-		var resp AccountResponse
+		var resp CreateAccountResponse
 		if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
 			t.Fatalf("failed to decode response JSON: %v", err)
 		}
 
-		if resp.Uuid != uid.String() {
-			t.Errorf("uuid = %q, want %q", resp.Uuid, uid.String())
+		if resp.Account.Uuid != uid.String() {
+			t.Errorf("account.uuid = %q, want %q", resp.Account.Uuid, uid.String())
 		}
-		if resp.FirstName != "John" {
-			t.Errorf("first_name = %q, want %q", resp.FirstName, "John")
+		if resp.Account.FirstName != "John" {
+			t.Errorf("account.first_name = %q, want %q", resp.Account.FirstName, "John")
 		}
-		if resp.LastName != "Doe" {
-			t.Errorf("last_name = %q, want %q", resp.LastName, "Doe")
+		if resp.Account.LastName != "Doe" {
+			t.Errorf("account.last_name = %q, want %q", resp.Account.LastName, "Doe")
 		}
-		if resp.Email != "john.doe@test.com" {
-			t.Errorf("email = %q, want %q", resp.Email, "john.doe@test.com")
+		if resp.Account.Email != "john.doe@test.com" {
+			t.Errorf("account.email = %q, want %q", resp.Account.Email, "john.doe@test.com")
 		}
-		if !resp.CreatedAt.Equal(now) {
-			t.Errorf("created_at = %v, want %v", resp.CreatedAt, now)
+		if !resp.Account.CreatedAt.Equal(now) {
+			t.Errorf("account.created_at = %v, want %v", resp.Account.CreatedAt, now)
+		}
+		if resp.Token.AccessToken == "" {
+			t.Fatal("token.access_token is empty")
+		}
+		if resp.Token.TokenType != "Bearer" {
+			t.Fatalf("token.token_type = %q, want %q", resp.Token.TokenType, "Bearer")
+		}
+		if resp.Token.Exp <= time.Now().Unix() {
+			t.Fatalf("token.exp = %d, want future timestamp", resp.Token.Exp)
 		}
 	})
 

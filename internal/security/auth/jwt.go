@@ -26,7 +26,7 @@ func NewJWT(cfg *config.SecurityConfig) *JWT {
 	}
 }
 
-func (j *JWT) GenerateToken(accountUuid uuid.UUID) (string, int64, error) {
+func (j *JWT) GenerateToken(accountUuid uuid.UUID) (*Token, error) {
 	exp := time.Now().Add(j.lifetime).Unix()
 	claims := jwt.MapClaims{
 		AccountUuidKey: accountUuid.String(),
@@ -36,10 +36,14 @@ func (j *JWT) GenerateToken(accountUuid uuid.UUID) (string, int64, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	ts, err := token.SignedString([]byte(j.secretKey))
 	if err != nil {
-		return "", 0, err
+		return nil, err
 	}
 
-	return ts, exp, nil
+	return &Token{
+		AccessToken: ts,
+		TokenType:   "Bearer",
+		Exp:         exp,
+	}, nil
 }
 
 func (j *JWT) ParseToken(t string) (*jwt.Token, error) {

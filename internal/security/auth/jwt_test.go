@@ -34,15 +34,21 @@ func TestJWT_GenerateTokenAndParseToken(t *testing.T) {
 	}
 	accountUUID := uuid.New()
 
-	tokenString, exp, err := j.GenerateToken(accountUUID)
+	generatedToken, err := j.GenerateToken(accountUUID)
 	if err != nil {
 		t.Fatalf("GenerateToken() error = %v", err)
 	}
-	if tokenString == "" {
-		t.Fatal("GenerateToken() returned empty token")
+	if generatedToken == nil {
+		t.Fatal("GenerateToken() returned nil token")
+	}
+	if generatedToken.AccessToken == "" {
+		t.Fatal("GenerateToken() returned empty access token")
+	}
+	if generatedToken.TokenType != "Bearer" {
+		t.Fatalf("TokenType = %q, want %q", generatedToken.TokenType, "Bearer")
 	}
 
-	token, err := j.ParseToken(tokenString)
+	token, err := j.ParseToken(generatedToken.AccessToken)
 	if err != nil {
 		t.Fatalf("ParseToken() error = %v", err)
 	}
@@ -53,8 +59,8 @@ func TestJWT_GenerateTokenAndParseToken(t *testing.T) {
 		t.Fatal("token is invalid")
 	}
 
-	if exp <= 0 {
-		t.Fatal("ParseToken() exp less than or equal 0")
+	if generatedToken.Exp <= 0 {
+		t.Fatal("GenerateToken() exp less than or equal 0")
 	}
 
 	claims, ok := token.Claims.(jwt.MapClaims)
@@ -86,7 +92,7 @@ func TestJWT_ParseToken_InvalidSecret(t *testing.T) {
 		secretKey: "secret-1",
 		lifetime:  5 * time.Minute,
 	}
-	tokenString, _, err := generator.GenerateToken(accountUUID)
+	generatedToken, err := generator.GenerateToken(accountUUID)
 	if err != nil {
 		t.Fatalf("GenerateToken() error = %v", err)
 	}
@@ -95,7 +101,7 @@ func TestJWT_ParseToken_InvalidSecret(t *testing.T) {
 		secretKey: "secret-2",
 		lifetime:  5 * time.Minute,
 	}
-	token, err := parser.ParseToken(tokenString)
+	token, err := parser.ParseToken(generatedToken.AccessToken)
 	if err == nil {
 		t.Fatalf("ParseToken() error = nil, want not nil; token = %+v", token)
 	}

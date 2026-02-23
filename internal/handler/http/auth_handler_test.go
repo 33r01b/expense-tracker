@@ -3,6 +3,7 @@ package http
 import (
 	"33r01b/expense-tracker/internal/config"
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security"
 	"33r01b/expense-tracker/internal/security/password"
 	"33r01b/expense-tracker/internal/service"
 	"context"
@@ -41,7 +42,7 @@ func newTestAuthHandler(repo *authAccountRepoMock) *AuthHandler {
 		JWTSecretKey: "test-secret",
 		JWTLifetime:  15 * time.Minute,
 	}
-	return NewAuthHandler(cfg, service.NewAccountManager(repo))
+	return NewAuthHandler(service.NewAccountManager(repo), security.NewManager(cfg))
 }
 
 func TestAuthHandler_Login(t *testing.T) {
@@ -77,7 +78,7 @@ func TestAuthHandler_Login(t *testing.T) {
 			t.Fatalf("Content-Type = %q, want %q", got, "application/json")
 		}
 
-		var resp TokenResponse
+		var resp AuthTokenResponse
 		if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
 			t.Fatalf("failed to decode response JSON: %v", err)
 		}
