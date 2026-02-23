@@ -1,7 +1,9 @@
 package http
 
 import (
+	"33r01b/expense-tracker/internal/domain"
 	"33r01b/expense-tracker/internal/service"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -31,10 +33,35 @@ func (ah *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		slog.ErrorContext(ctx, fmt.Sprintf("failed to create account, error: %v", err))
-
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
 
 	writeJSON(w, http.StatusCreated, NewAccountResponse(a))
+}
+
+func (ah *AccountHandler) Get(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	accountUuid, ok := parseUUIDFromURLParam(w, r, "accountUuid")
+	if !ok {
+		return
+	}
+
+	a, err := ah.accountManager.GetByUuid(ctx, *accountUuid)
+	if err != nil {
+		var notFoundErr domain.AccountNotFoundError
+		if errors.As(err, &notFoundErr) {
+			http.NotFound(w, r)
+			return
+		}
+
+		slog.ErrorContext(ctx, fmt.Sprintf("failed to get account, error: %v", err))
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
+
+	// TODO limit access
+
+	writeJSON(w, http.StatusOK, NewAccountResponse(a))
 }

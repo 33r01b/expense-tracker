@@ -19,5 +19,5 @@ func NewPostgresConnection(ctx context.Context, cfg *config.DatabaseConfig) (*pg
 		cfg.SSLMode,
 	)
 
-	return pgxpool.New(context.Background(), databaseUrl)
+	return pgxpool.New(ctx, databaseUrl)
 }

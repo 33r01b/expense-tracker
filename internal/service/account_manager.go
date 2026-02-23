@@ -11,6 +11,7 @@ import (
 
 type AccountRepositoryInterface interface {
 	Save(ctx context.Context, a *domain.Account) error
+	Get(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error)
 }
 
 type AccountManager struct {
@@ -52,4 +53,8 @@ func (am *AccountManager) CreateAccount(ctx context.Context, in CreateAccountInp
 	}
 
 	return a, nil
+}
+
+func (am *AccountManager) GetByUuid(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+	return am.repo.Get(ctx, accountUuid)
 }

@@ -1,7 +1,6 @@
 package http
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -14,7 +13,7 @@ type Route struct {
 	Handler func(w http.ResponseWriter, r *http.Request)
 }
 
-func NewRouter(ctx context.Context, accountHandler *AccountHandler) http.Handler {
+func NewRouter(accountHandler *AccountHandler) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
@@ -23,7 +22,7 @@ func NewRouter(ctx context.Context, accountHandler *AccountHandler) http.Handler
 
 	r.Route("/accounts", func(r chi.Router) {
 		r.Post("/", accountHandler.Create)
-		//r.Get("/{id}", handler.GetAccount)
+		r.Get("/{accountUuid}", accountHandler.Get)
 	})
 
 	return r

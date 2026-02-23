@@ -9,15 +9,20 @@ import (
 	"33r01b/expense-tracker/internal/service"
 	"context"
 	"log"
+	"os"
+	"os/signal"
 )
 
 func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+
 	cfg, err := bootstrap.Bootstrap()
 	if err != nil {
 		log.Fatalf("failed to bootstrap app: %v", err)
 	}
 
-	pool, err := db.NewPostgresConnection(context.Background(), &cfg.DB)
+	pool, err := db.NewPostgresConnection(ctx, &cfg.DB)
 	if err != nil {
 		log.Fatalf("Unable to connect to database: %v", err)
 	}
@@ -27,12 +32,11 @@ func main() {
 	accountManager := service.NewAccountManager(accountRepo)
 
 	r := http.NewRouter(
-		context.TODO(),
 		http.NewAccountHandler(accountManager),
 	)
 
 	s := httpserver.New(&cfg.App, r)
-	if err = s.Run(); err != nil {
+	if err = s.Run(ctx); err != nil {
 		log.Fatalf("failed to run http server: %v", err)
 	}
 }

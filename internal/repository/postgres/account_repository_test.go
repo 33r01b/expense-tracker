@@ -1,0 +1,249 @@
+package postgres_test
+
+import (
+	"33r01b/expense-tracker/internal/bootstrap"
+	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/platform/db"
+	"33r01b/expense-tracker/internal/repository/postgres"
+	"context"
+	"errors"
+	"path/filepath"
+	"runtime"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func projectRoot() string {
+	_, f, _, _ := runtime.Caller(0)
+	return filepath.Join(filepath.Dir(f), "..", "..", "..")
+}
+
+func setupTest(t *testing.T) (*postgres.AccountRepository, *pgxpool.Pool) {
+	t.Helper()
+
+	t.Setenv("CONFIG_PATH", filepath.Join(projectRoot(), "test.env"))
+
+	cfg, err := bootstrap.Bootstrap()
+	if err != nil {
+		t.Fatalf("failed to bootstrap: %v", err)
+	}
+
+	ctx := context.Background()
+	pool, err := db.NewPostgresConnection(ctx, &cfg.DB)
+	if err != nil {
+		t.Fatalf("failed to connect to database: %v", err)
+	}
+
+	t.Cleanup(func() {
+		pool.Close()
+	})
+
+	return postgres.NewAccountRepository(pool), pool
+}
+
+func cleanupAccount(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) {
+	t.Helper()
+	_, err := pool.Exec(context.Background(), "DELETE FROM account WHERE uuid = $1", id)
+	if err != nil {
+		t.Fatalf("failed to cleanup account: %v", err)
+	}
+}
+
+func TestAccountRepository_Save(t *testing.T) {
+	repo, pool := setupTest(t)
+	ctx := context.Background()
+
+	t.Run("saves a new account", func(t *testing.T) {
+		account := &domain.Account{
+			Uuid:         uuid.New(),
+			FirstName:    "John",
+			LastName:     "Doe",
+			Email:        "john.doe+" + uuid.NewString() + "@test.com",
+			PasswordHash: "$argon2id$v=19$m=65536,t=3,p=2$c29tZXNhbHQ$hash",
+			CreatedAt:    time.Now().UTC().Truncate(time.Microsecond),
+			UpdatedAt:    time.Now().UTC().Truncate(time.Microsecond),
+		}
+		t.Cleanup(func() { cleanupAccount(t, pool, account.Uuid) })
+
+		err := repo.Save(ctx, account)
+		if err != nil {
+			t.Fatalf("Save() error = %v", err)
+		}
+
+		var saved domain.Account
+		err = pool.QueryRow(ctx,
+			"SELECT uuid, first_name, last_name, email, password_hash, created_at, updated_at FROM account WHERE uuid = $1",
+			account.Uuid,
+		).Scan(&saved.Uuid, &saved.FirstName, &saved.LastName, &saved.Email, &saved.PasswordHash, &saved.CreatedAt, &saved.UpdatedAt)
+		if err != nil {
+			t.Fatalf("failed to query saved account: %v", err)
+		}
+
+		if saved.Uuid != account.Uuid {
+			t.Errorf("Uuid = %v, want %v", saved.Uuid, account.Uuid)
+		}
+		if saved.FirstName != account.FirstName {
+			t.Errorf("FirstName = %q, want %q", saved.FirstName, account.FirstName)
+		}
+		if saved.LastName != account.LastName {
+			t.Errorf("LastName = %q, want %q", saved.LastName, account.LastName)
+		}
+		if saved.Email != account.Email {
+			t.Errorf("Email = %q, want %q", saved.Email, account.Email)
+		}
+		if saved.PasswordHash != account.PasswordHash {
+			t.Errorf("PasswordHash = %q, want %q", saved.PasswordHash, account.PasswordHash)
+		}
+		if !saved.CreatedAt.Equal(account.CreatedAt) {
+			t.Errorf("CreatedAt = %v, want %v", saved.CreatedAt, account.CreatedAt)
+		}
+		if !saved.UpdatedAt.Equal(account.UpdatedAt) {
+			t.Errorf("UpdatedAt = %v, want %v", saved.UpdatedAt, account.UpdatedAt)
+		}
+	})
+
+	t.Run("returns error on duplicate email", func(t *testing.T) {
+		email := "duplicate+" + uuid.NewString() + "@test.com"
+		now := time.Now().UTC().Truncate(time.Microsecond)
+
+		first := &domain.Account{
+			Uuid:         uuid.New(),
+			FirstName:    "Jane",
+			LastName:     "Doe",
+			Email:        email,
+			PasswordHash: "$argon2id$v=19$m=65536,t=3,p=2$c29tZXNhbHQ$hash",
+			CreatedAt:    now,
+			UpdatedAt:    now,
+		}
+		t.Cleanup(func() { cleanupAccount(t, pool, first.Uuid) })
+
+		err := repo.Save(ctx, first)
+		if err != nil {
+			t.Fatalf("Save() first account error = %v", err)
+		}
+
+		second := &domain.Account{
+			Uuid:         uuid.New(),
+			FirstName:    "Another",
+			LastName:     "User",
+			Email:        email,
+			PasswordHash: "$argon2id$v=19$m=65536,t=3,p=2$c29tZXNhbHQ$hash",
+			CreatedAt:    now,
+			UpdatedAt:    now,
+		}
+
+		err = repo.Save(ctx, second)
+		if err == nil {
+			t.Cleanup(func() { cleanupAccount(t, pool, second.Uuid) })
+			t.Fatal("Save() expected error for duplicate email, got nil")
+		}
+	})
+
+	t.Run("returns error on duplicate uuid", func(t *testing.T) {
+		id := uuid.New()
+		now := time.Now().UTC().Truncate(time.Microsecond)
+
+		first := &domain.Account{
+			Uuid:         id,
+			FirstName:    "First",
+			LastName:     "User",
+			Email:        "first+" + uuid.NewString() + "@test.com",
+			PasswordHash: "$argon2id$v=19$m=65536,t=3,p=2$c29tZXNhbHQ$hash",
+			CreatedAt:    now,
+			UpdatedAt:    now,
+		}
+		t.Cleanup(func() { cleanupAccount(t, pool, first.Uuid) })
+
+		err := repo.Save(ctx, first)
+		if err != nil {
+			t.Fatalf("Save() first account error = %v", err)
+		}
+
+		second := &domain.Account{
+			Uuid:         id,
+			FirstName:    "Second",
+			LastName:     "User",
+			Email:        "second+" + uuid.NewString() + "@test.com",
+			PasswordHash: "$argon2id$v=19$m=65536,t=3,p=2$c29tZXNhbHQ$hash",
+			CreatedAt:    now,
+			UpdatedAt:    now,
+		}
+
+		err = repo.Save(ctx, second)
+		if err == nil {
+			t.Fatal("Save() expected error for duplicate uuid, got nil")
+		}
+	})
+}
+
+func TestAccountRepository_Get(t *testing.T) {
+	repo, pool := setupTest(t)
+	ctx := context.Background()
+
+	t.Run("returns saved account by uuid", func(t *testing.T) {
+		now := time.Now().UTC().Truncate(time.Microsecond)
+		account := &domain.Account{
+			Uuid:         uuid.New(),
+			FirstName:    "John",
+			LastName:     "Doe",
+			Email:        "get+" + uuid.NewString() + "@test.com",
+			PasswordHash: "$argon2id$v=19$m=65536,t=3,p=2$c29tZXNhbHQ$hash",
+			CreatedAt:    now,
+			UpdatedAt:    now,
+		}
+		t.Cleanup(func() { cleanupAccount(t, pool, account.Uuid) })
+
+		if err := repo.Save(ctx, account); err != nil {
+			t.Fatalf("Save() error = %v", err)
+		}
+
+		got, err := repo.Get(ctx, account.Uuid)
+		if err != nil {
+			t.Fatalf("Get() error = %v", err)
+		}
+		if got == nil {
+			t.Fatal("Get() returned nil account")
+		}
+		if got.Uuid != account.Uuid {
+			t.Errorf("Uuid = %v, want %v", got.Uuid, account.Uuid)
+		}
+		if got.FirstName != account.FirstName {
+			t.Errorf("FirstName = %q, want %q", got.FirstName, account.FirstName)
+		}
+		if got.LastName != account.LastName {
+			t.Errorf("LastName = %q, want %q", got.LastName, account.LastName)
+		}
+		if got.Email != account.Email {
+			t.Errorf("Email = %q, want %q", got.Email, account.Email)
+		}
+		if got.PasswordHash != account.PasswordHash {
+			t.Errorf("PasswordHash = %q, want %q", got.PasswordHash, account.PasswordHash)
+		}
+		if !got.CreatedAt.Equal(account.CreatedAt) {
+			t.Errorf("CreatedAt = %v, want %v", got.CreatedAt, account.CreatedAt)
+		}
+		if !got.UpdatedAt.Equal(account.UpdatedAt) {
+			t.Errorf("UpdatedAt = %v, want %v", got.UpdatedAt, account.UpdatedAt)
+		}
+	})
+
+	t.Run("returns account not found error", func(t *testing.T) {
+		id := uuid.New()
+
+		got, err := repo.Get(ctx, id)
+		if err == nil {
+			t.Fatalf("Get() error = nil, want not nil; got account = %+v", got)
+		}
+		if got != nil {
+			t.Fatalf("Get() account = %+v, want nil", got)
+		}
+
+		var notFoundErr domain.AccountNotFoundError
+		if !errors.As(err, &notFoundErr) {
+			t.Fatalf("Get() error = %T, want %T", err, domain.AccountNotFoundError{})
+		}
+	})
+}
