@@ -158,17 +158,14 @@ func TestParseUUIDFromURLParam(t *testing.T) {
 			}
 
 			if tt.wantOK {
-				if parsed == nil {
-					t.Fatal("parsed uuid is nil, want non-nil")
-				}
 				if parsed.String() != tt.value {
 					t.Fatalf("parsed uuid = %q, want %q", parsed.String(), tt.value)
 				}
 				return
 			}
 
-			if parsed != nil {
-				t.Fatalf("parsed uuid = %v, want nil", parsed)
+			if parsed != uuid.Nil {
+				t.Fatalf("parsed uuid = %v, want %v", parsed, uuid.Nil)
 			}
 		})
 	}

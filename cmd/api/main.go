@@ -9,13 +9,13 @@ import (
 	"33r01b/expense-tracker/internal/service"
 	"context"
 	"log"
-	"os"
-	"os/signal"
 )
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
+	//ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	//defer stop()
+
+	ctx := context.Background()
 
 	cfg, err := bootstrap.Bootstrap()
 	if err != nil {
@@ -32,6 +32,7 @@ func main() {
 	accountManager := service.NewAccountManager(accountRepo)
 
 	r := http.NewRouter(
+		cfg,
 		http.NewAccountHandler(accountManager),
 	)
 

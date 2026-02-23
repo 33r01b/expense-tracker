@@ -179,7 +179,7 @@ func TestAccountRepository_Save(t *testing.T) {
 	})
 }
 
-func TestAccountRepository_Get(t *testing.T) {
+func TestAccountRepository_GetByUuid(t *testing.T) {
 	repo, pool := setupTest(t)
 	ctx := context.Background()
 
@@ -200,12 +200,12 @@ func TestAccountRepository_Get(t *testing.T) {
 			t.Fatalf("Save() error = %v", err)
 		}
 
-		got, err := repo.Get(ctx, account.Uuid)
+		got, err := repo.GetByUuid(ctx, account.Uuid)
 		if err != nil {
-			t.Fatalf("Get() error = %v", err)
+			t.Fatalf("GetByUuid() error = %v", err)
 		}
 		if got == nil {
-			t.Fatal("Get() returned nil account")
+			t.Fatal("GetByUuid() returned nil account")
 		}
 		if got.Uuid != account.Uuid {
 			t.Errorf("Uuid = %v, want %v", got.Uuid, account.Uuid)
@@ -233,17 +233,86 @@ func TestAccountRepository_Get(t *testing.T) {
 	t.Run("returns account not found error", func(t *testing.T) {
 		id := uuid.New()
 
-		got, err := repo.Get(ctx, id)
+		got, err := repo.GetByUuid(ctx, id)
 		if err == nil {
-			t.Fatalf("Get() error = nil, want not nil; got account = %+v", got)
+			t.Fatalf("GetByUuid() error = nil, want not nil; got account = %+v", got)
 		}
 		if got != nil {
-			t.Fatalf("Get() account = %+v, want nil", got)
+			t.Fatalf("GetByUuid() account = %+v, want nil", got)
 		}
 
 		var notFoundErr domain.AccountNotFoundError
 		if !errors.As(err, &notFoundErr) {
-			t.Fatalf("Get() error = %T, want %T", err, domain.AccountNotFoundError{})
+			t.Fatalf("GetByUuid() error = %T, want %T", err, domain.AccountNotFoundError{})
+		}
+	})
+}
+
+func TestAccountRepository_GetByEmail(t *testing.T) {
+	repo, pool := setupTest(t)
+	ctx := context.Background()
+
+	t.Run("returns saved account by email", func(t *testing.T) {
+		now := time.Now().UTC().Truncate(time.Microsecond)
+		account := &domain.Account{
+			Uuid:         uuid.New(),
+			FirstName:    "John",
+			LastName:     "Doe",
+			Email:        "get-by-email+" + uuid.NewString() + "@test.com",
+			PasswordHash: "$argon2id$v=19$m=65536,t=3,p=2$c29tZXNhbHQ$hash",
+			CreatedAt:    now,
+			UpdatedAt:    now,
+		}
+		t.Cleanup(func() { cleanupAccount(t, pool, account.Uuid) })
+
+		if err := repo.Save(ctx, account); err != nil {
+			t.Fatalf("Save() error = %v", err)
+		}
+
+		got, err := repo.GetByEmail(ctx, account.Email)
+		if err != nil {
+			t.Fatalf("GetByEmail() error = %v", err)
+		}
+		if got == nil {
+			t.Fatal("GetByEmail() returned nil account")
+		}
+		if got.Uuid != account.Uuid {
+			t.Errorf("Uuid = %v, want %v", got.Uuid, account.Uuid)
+		}
+		if got.FirstName != account.FirstName {
+			t.Errorf("FirstName = %q, want %q", got.FirstName, account.FirstName)
+		}
+		if got.LastName != account.LastName {
+			t.Errorf("LastName = %q, want %q", got.LastName, account.LastName)
+		}
+		if got.Email != account.Email {
+			t.Errorf("Email = %q, want %q", got.Email, account.Email)
+		}
+		if got.PasswordHash != account.PasswordHash {
+			t.Errorf("PasswordHash = %q, want %q", got.PasswordHash, account.PasswordHash)
+		}
+		if !got.CreatedAt.Equal(account.CreatedAt) {
+			t.Errorf("CreatedAt = %v, want %v", got.CreatedAt, account.CreatedAt)
+		}
+		if !got.UpdatedAt.Equal(account.UpdatedAt) {
+			t.Errorf("UpdatedAt = %v, want %v", got.UpdatedAt, account.UpdatedAt)
+		}
+	})
+
+	t.Run("returns account not found error", func(t *testing.T) {
+		email := "missing+" + uuid.NewString() + "@test.com"
+
+		got, err := repo.GetByEmail(ctx, email)
+		if err == nil {
+			t.Fatalf("GetByEmail() error = nil, want not nil; got account = %+v", got)
+		}
+		if got != nil {
+			t.Fatalf("GetByEmail() account = %+v, want nil", got)
+		}
+
+		var notFoundErr domain.AccountNotFoundError
+		if !errors.As(err, &notFoundErr) {
+			t.Fatalf("GetByEmail() error = %T, want %T", err, domain.AccountNotFoundError{})
 		}
 	})
 }

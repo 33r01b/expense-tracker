@@ -41,7 +41,7 @@ func (r *AccountRepository) Save(ctx context.Context, a *domain.Account) error {
 	return nil
 }
 
-func (r *AccountRepository) Get(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+func (r *AccountRepository) GetByUuid(ctx context.Context, uuid uuid.UUID) (*domain.Account, error) {
 	var a domain.Account
 
 	err := r.conn.QueryRow(
@@ -51,7 +51,7 @@ func (r *AccountRepository) Get(ctx context.Context, accountUuid uuid.UUID) (*do
 			FROM account
 			WHERE uuid = $1
 		`,
-			accountUuid,
+		uuid,
 	).Scan(
 		&a.Uuid,
 		&a.FirstName,
@@ -62,9 +62,40 @@ func (r *AccountRepository) Get(ctx context.Context, accountUuid uuid.UUID) (*do
 		&a.UpdatedAt,
 	)
 	if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return nil, domain.NewAccountNotFoundErrorByUuid(accountUuid)
-			}
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, domain.NewAccountNotFoundErrorByUuid(uuid)
+		}
+
+		return nil, err
+	}
+
+	return &a, nil
+}
+
+func (r *AccountRepository) GetByEmail(ctx context.Context, email string) (*domain.Account, error) {
+	var a domain.Account
+
+	err := r.conn.QueryRow(
+		ctx,
+		`
+			SELECT uuid, first_name, last_name, email, password_hash, created_at, updated_at
+			FROM account
+			WHERE email = $1
+		`,
+		email,
+	).Scan(
+		&a.Uuid,
+		&a.FirstName,
+		&a.LastName,
+		&a.Email,
+		&a.PasswordHash,
+		&a.CreatedAt,
+		&a.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, domain.NewAccountNotFoundErrorByEmail(email)
+		}
 
 		return nil, err
 	}

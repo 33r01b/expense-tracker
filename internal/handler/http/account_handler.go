@@ -48,7 +48,18 @@ func (ah *AccountHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	a, err := ah.accountManager.GetByUuid(ctx, *accountUuid)
+	currentAccountUuid, ok := parseAccountUuidFromContext(r)
+	if !ok {
+		http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
+		return
+	}
+
+	if currentAccountUuid != accountUuid {
+		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		return
+	}
+
+	a, err := ah.accountManager.GetByUuid(ctx, accountUuid)
 	if err != nil {
 		var notFoundErr domain.AccountNotFoundError
 		if errors.As(err, &notFoundErr) {
@@ -60,8 +71,6 @@ func (ah *AccountHandler) Get(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
-
-	// TODO limit access
 
 	writeJSON(w, http.StatusOK, NewAccountResponse(a))
 }

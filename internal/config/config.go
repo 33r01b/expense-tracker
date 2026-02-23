@@ -4,13 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/ilyakaznacheev/cleanenv"
 )
 
 type Config struct {
-	App AppConfig
-	DB  DatabaseConfig
+	App      AppConfig
+	DB       DatabaseConfig
+	Security SecurityConfig
 }
 
 type AppConfig struct {
@@ -26,6 +28,11 @@ type DatabaseConfig struct {
 	User     string `env:"DB_USER" env-default:"app"`
 	Password string `env:"DB_PASSWORD"`
 	SSLMode  string `env:"DB_SSLMODE" env-default:"disable"`
+}
+
+type SecurityConfig struct {
+	JWTSecretKey string        `env:"SECURITY_JWT_SECRET_KEY"`
+	JWTLifetime  time.Duration `env:"SECURITY_JWT_LIFETIME" env-default:"180m"`
 }
 
 func Load() (*Config, error) {
@@ -65,6 +72,10 @@ func validate(cfg *Config) error {
 
 	if cfg.DB.Password == "" {
 		return errors.New("DB_PASSWORD is required")
+	}
+
+	if cfg.Security.JWTSecretKey == "" {
+		return errors.New("SECURITY_JWT_SECRET_KEY is required")
 	}
 
 	return nil

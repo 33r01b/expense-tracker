@@ -22,3 +22,9 @@ func NewAccountResponse(a *domain.Account) AccountResponse {
 		CreatedAt: a.CreatedAt,
 	}
 }
+
+type TokenResponse struct {
+	AccessToken string `json:"access_token"`
+	TokenType   string `json:"token_type"`
+	Exp         int64  `json:"exp"`
+}

@@ -11,8 +11,9 @@ import (
 )
 
 type accountRepoMock struct {
-	saveFn func(ctx context.Context, a *domain.Account) error
-	getFn  func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error)
+	saveFn      func(ctx context.Context, a *domain.Account) error
+	getByUuidFn func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error)
+	getByEmailFn func(ctx context.Context, email string) (*domain.Account, error)
 }
 
 func (m *accountRepoMock) Save(ctx context.Context, a *domain.Account) error {
@@ -22,9 +23,17 @@ func (m *accountRepoMock) Save(ctx context.Context, a *domain.Account) error {
 	return nil
 }
 
-func (m *accountRepoMock) Get(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
-	if m.getFn != nil {
-		return m.getFn(ctx, accountUuid)
+func (m *accountRepoMock) GetByUuid(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+	if m.getByUuidFn != nil {
+		return m.getByUuidFn(ctx, accountUuid)
+	}
+
+	return nil, nil
+}
+
+func (m *accountRepoMock) GetByEmail(ctx context.Context, email string) (*domain.Account, error) {
+	if m.getByEmailFn != nil {
+		return m.getByEmailFn(ctx, email)
 	}
 
 	return nil, nil
@@ -136,7 +145,7 @@ func TestAccountManager_GetByUuid_Success(t *testing.T) {
 	var gotUUID uuid.UUID
 
 	repo := &accountRepoMock{
-		getFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+		getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
 			gotCtx = ctx
 			gotUUID = accountUuid
 			return wantAccount, nil
@@ -153,10 +162,10 @@ func TestAccountManager_GetByUuid_Success(t *testing.T) {
 		t.Fatal("GetByUuid() returned nil account")
 	}
 	if gotCtx != ctx {
-		t.Errorf("ctx passed to Get differs from input ctx")
+		t.Errorf("ctx passed to GetByUuid differs from input ctx")
 	}
 	if gotUUID != id {
-		t.Errorf("uuid passed to Get = %v, want %v", gotUUID, id)
+		t.Errorf("uuid passed to GetByUuid = %v, want %v", gotUUID, id)
 	}
 	if gotAccount != wantAccount {
 		t.Errorf("GetByUuid() returned different account pointer")
@@ -169,7 +178,7 @@ func TestAccountManager_GetByUuid_RepoError(t *testing.T) {
 	wantErr := domain.NewAccountNotFoundErrorByUuid(id)
 
 	repo := &accountRepoMock{
-		getFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+		getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
 			return nil, wantErr
 		},
 	}

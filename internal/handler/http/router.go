@@ -1,6 +1,7 @@
 package http
 
 import (
+	"33r01b/expense-tracker/internal/config"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -13,7 +14,7 @@ type Route struct {
 	Handler func(w http.ResponseWriter, r *http.Request)
 }
 
-func NewRouter(accountHandler *AccountHandler) http.Handler {
+func NewRouter(cfg *config.Config, accountHandler *AccountHandler) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
@@ -22,7 +23,12 @@ func NewRouter(accountHandler *AccountHandler) http.Handler {
 
 	r.Route("/accounts", func(r chi.Router) {
 		r.Post("/", accountHandler.Create)
-		r.Get("/{accountUuid}", accountHandler.Get)
+
+		r.Group(func(r chi.Router) {
+			r.Use(AuthMiddleware(&cfg.Security))
+
+			r.Get("/{accountUuid}", accountHandler.Get)
+		})
 	})
 
 	return r

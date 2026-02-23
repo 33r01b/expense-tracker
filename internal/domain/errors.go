@@ -17,3 +17,7 @@ func (e AccountNotFoundError) Error() string {
 func NewAccountNotFoundErrorByUuid(uid uuid.UUID) AccountNotFoundError {
 	return AccountNotFoundError{Message: fmt.Sprintf("account with uuid: %s not found", uid.String())}
 }
+
+func NewAccountNotFoundErrorByEmail(email string) AccountNotFoundError {
+	return AccountNotFoundError{Message: fmt.Sprintf("account with email: %s not found", email)}
+}

@@ -1,0 +1,182 @@
+package http
+
+import (
+	"33r01b/expense-tracker/internal/config"
+	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security/password"
+	"33r01b/expense-tracker/internal/service"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type authAccountRepoMock struct {
+	getByEmailFn func(ctx context.Context, email string) (*domain.Account, error)
+}
+
+func (m *authAccountRepoMock) Save(ctx context.Context, a *domain.Account) error {
+	return nil
+}
+
+func (m *authAccountRepoMock) GetByUuid(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+	return nil, nil
+}
+
+func (m *authAccountRepoMock) GetByEmail(ctx context.Context, email string) (*domain.Account, error) {
+	if m.getByEmailFn != nil {
+		return m.getByEmailFn(ctx, email)
+	}
+	return nil, nil
+}
+
+func newTestAuthHandler(repo *authAccountRepoMock) *AuthHandler {
+	cfg := &config.SecurityConfig{
+		JWTSecretKey: "test-secret",
+		JWTLifetime:  15 * time.Minute,
+	}
+	return NewAuthHandler(cfg, service.NewAccountManager(repo))
+}
+
+func TestAuthHandler_Login(t *testing.T) {
+	t.Run("returns 200 and token response", func(t *testing.T) {
+		passHash, err := password.Hash("securePassword123!")
+		if err != nil {
+			t.Fatalf("password.Hash() error = %v", err)
+		}
+
+		repo := &authAccountRepoMock{
+			getByEmailFn: func(ctx context.Context, email string) (*domain.Account, error) {
+				return &domain.Account{
+					Uuid:         uuid.New(),
+					Email:        email,
+					PasswordHash: passHash,
+				}, nil
+			},
+		}
+		handler := newTestAuthHandler(repo)
+
+		req := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(`{
+			"Email":"john.doe@test.com",
+			"Password":"securePassword123!"
+		}`))
+		rec := httptest.NewRecorder()
+
+		handler.Login(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		if got := rec.Header().Get("Content-Type"); got != "application/json" {
+			t.Fatalf("Content-Type = %q, want %q", got, "application/json")
+		}
+
+		var resp TokenResponse
+		if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+			t.Fatalf("failed to decode response JSON: %v", err)
+		}
+		if resp.AccessToken == "" {
+			t.Fatal("access_token is empty")
+		}
+		if resp.TokenType != "Bearer" {
+			t.Fatalf("token_type = %q, want %q", resp.TokenType, "Bearer")
+		}
+		if resp.Exp <= time.Now().Unix() {
+			t.Fatalf("exp = %d, want future timestamp", resp.Exp)
+		}
+	})
+
+	t.Run("returns 400 for invalid JSON", func(t *testing.T) {
+		handler := newTestAuthHandler(&authAccountRepoMock{})
+
+		req := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(`{"Email":"john.doe@test.com"`))
+		rec := httptest.NewRecorder()
+
+		handler.Login(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+		if body := rec.Body.String(); !strings.Contains(body, "invalid json body") {
+			t.Fatalf("body = %q, want to contain %q", body, "invalid json body")
+		}
+	})
+
+	t.Run("returns 404 when account not found", func(t *testing.T) {
+		repo := &authAccountRepoMock{
+			getByEmailFn: func(ctx context.Context, email string) (*domain.Account, error) {
+				return nil, domain.NewAccountNotFoundErrorByEmail(email)
+			},
+		}
+		handler := newTestAuthHandler(repo)
+
+		req := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(`{
+			"Email":"missing@test.com",
+			"Password":"securePassword123!"
+		}`))
+		rec := httptest.NewRecorder()
+
+		handler.Login(rec, req)
+
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+		}
+	})
+
+	t.Run("returns 500 when account manager fails", func(t *testing.T) {
+		repo := &authAccountRepoMock{
+			getByEmailFn: func(ctx context.Context, email string) (*domain.Account, error) {
+				return nil, errors.New("db error")
+			},
+		}
+		handler := newTestAuthHandler(repo)
+
+		req := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(`{
+			"Email":"john.doe@test.com",
+			"Password":"securePassword123!"
+		}`))
+		rec := httptest.NewRecorder()
+
+		handler.Login(rec, req)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+		}
+	})
+
+	t.Run("returns 401 for incorrect password", func(t *testing.T) {
+		passHash, err := password.Hash("correct-password")
+		if err != nil {
+			t.Fatalf("password.Hash() error = %v", err)
+		}
+
+		repo := &authAccountRepoMock{
+			getByEmailFn: func(ctx context.Context, email string) (*domain.Account, error) {
+				return &domain.Account{
+					Uuid:         uuid.New(),
+					Email:        email,
+					PasswordHash: passHash,
+				}, nil
+			},
+		}
+		handler := newTestAuthHandler(repo)
+
+		req := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(`{
+			"Email":"john.doe@test.com",
+			"Password":"wrong-password"
+		}`))
+		rec := httptest.NewRecorder()
+
+		handler.Login(rec, req)
+
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+	})
+}
