@@ -51,12 +51,17 @@ func newTestRouter(repo *accountRepoMock) (*config.Config, http.Handler) {
 			JWTSecretKey: "test-secret",
 			JWTLifetime:  15 * time.Minute,
 		},
+		Api: config.ApiConfig{
+			Port:           3000,
+			RequestTimeout: 30 * time.Second,
+		},
 	}
 
 	am := service.NewAccountManager(repo)
 	sm := security.NewManager(&cfg.Security)
 
 	return cfg, NewRouter(
+		&cfg.Api,
 		sm,
 		NewAuthHandler(am, sm),
 		NewAccountHandler(am, sm),

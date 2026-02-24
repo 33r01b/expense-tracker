@@ -11,14 +11,19 @@ import (
 
 type Config struct {
 	App      AppConfig
+	Api      ApiConfig
 	DB       DatabaseConfig
 	Security SecurityConfig
 }
 
 type AppConfig struct {
-	Env  string `env:"APP_ENV" env-default:"dev"` // dev|prod|test
-	TZ   string `env:"APP_TZ" env-default:"UTC"`
-	Port int    `env:"APP_PORT" env-default:"3000"`
+	Env string `env:"APP_ENV" env-default:"dev"` // dev|prod|test
+	TZ  string `env:"APP_TZ" env-default:"UTC"`
+}
+
+type ApiConfig struct {
+	Port           int           `env:"API_PORT" env-default:"3000"`
+	RequestTimeout time.Duration `env:"API_REQUEST_TIMEOUT" env-default:"30s"`
 }
 
 type DatabaseConfig struct {

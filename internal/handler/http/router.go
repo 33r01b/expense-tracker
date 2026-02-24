@@ -1,6 +1,7 @@
 package http
 
 import (
+	"33r01b/expense-tracker/internal/config"
 	"33r01b/expense-tracker/internal/security"
 	"net/http"
 
@@ -15,6 +16,7 @@ type Route struct {
 }
 
 func NewRouter(
+	apiConfig *config.ApiConfig,
 	securityManager *security.Manager,
 	authHandler *AuthHandler,
 	accountHandler *AccountHandler,
@@ -24,6 +26,7 @@ func NewRouter(
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.RequestID)
 	r.Use(middleware.RealIP)
+	r.Use(middleware.Timeout(apiConfig.RequestTimeout))
 
 	r.Post("/login", authHandler.Login)
 

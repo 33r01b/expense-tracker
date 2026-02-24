@@ -34,12 +34,13 @@ func main() {
 	securityManager := security.NewManager(&cfg.Security)
 
 	r := http.NewRouter(
+		&cfg.Api,
 		securityManager,
 		http.NewAuthHandler(accountManager, securityManager),
 		http.NewAccountHandler(accountManager, securityManager),
 	)
 
-	s := httpserver.New(&cfg.App, r)
+	s := httpserver.New(&cfg.Api, r)
 	if err = s.Run(ctx); err != nil {
 		log.Fatalf("failed to run http server: %v", err)
 	}

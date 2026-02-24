@@ -12,7 +12,7 @@ type Server struct {
 	Handler http.Handler
 }
 
-func New(cfg *config.AppConfig, h http.Handler) *Server {
+func New(cfg *config.ApiConfig, h http.Handler) *Server {
 	return &Server{Port: cfg.Port, Handler: h}
 }
 
