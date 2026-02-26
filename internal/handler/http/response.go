@@ -6,6 +6,20 @@ import (
 	"time"
 )
 
+type DataResponse[T any] struct {
+	Data T `json:"data"`
+}
+
+type ErrorResponse struct {
+	Error ErrorBody `json:"error"`
+}
+
+type ErrorBody struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	Details any    `json:"details,omitempty"`
+}
+
 type CreateAccountResponse struct {
 	Account AccountResponse
 	Token   AuthTokenResponse

@@ -111,10 +111,11 @@ func TestAccountHandler_Create(t *testing.T) {
 			t.Fatalf("Content-Type = %q, want %q", got, "application/json")
 		}
 
-		var resp CreateAccountResponse
-		if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		var envelope DataResponse[CreateAccountResponse]
+		if err := json.NewDecoder(rec.Body).Decode(&envelope); err != nil {
 			t.Fatalf("failed to decode response JSON: %v", err)
 		}
+		resp := envelope.Data
 
 		if resp.Account.Uuid != uid.String() {
 			t.Errorf("account.uuid = %q, want %q", resp.Account.Uuid, uid.String())
@@ -154,8 +155,12 @@ func TestAccountHandler_Create(t *testing.T) {
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 		}
-		if body := rec.Body.String(); !strings.Contains(body, "invalid json body") {
-			t.Fatalf("body = %q, want to contain %q", body, "invalid json body")
+		var errResp ErrorResponse
+		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+			t.Fatalf("failed to decode error response JSON: %v", err)
+		}
+		if errResp.Error.Message != "invalid json body" {
+			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "invalid json body")
 		}
 	})
 
@@ -180,8 +185,12 @@ func TestAccountHandler_Create(t *testing.T) {
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 		}
-		if body := rec.Body.String(); !strings.Contains(body, http.StatusText(http.StatusInternalServerError)) {
-			t.Fatalf("body = %q, want to contain %q", body, http.StatusText(http.StatusInternalServerError))
+		var errResp ErrorResponse
+		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+			t.Fatalf("failed to decode error response JSON: %v", err)
+		}
+		if errResp.Error.Code != "internal" {
+			t.Fatalf("error.code = %q, want %q", errResp.Error.Code, "internal")
 		}
 	})
 }
@@ -290,10 +299,11 @@ func TestAccountHandler_Get(t *testing.T) {
 			t.Fatalf("Content-Type = %q, want %q", got, "application/json")
 		}
 
-		var resp AccountResponse
-		if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		var envelope DataResponse[AccountResponse]
+		if err := json.NewDecoder(rec.Body).Decode(&envelope); err != nil {
 			t.Fatalf("failed to decode response JSON: %v", err)
 		}
+		resp := envelope.Data
 
 		if resp.Uuid != uid.String() {
 			t.Errorf("uuid = %q, want %q", resp.Uuid, uid.String())
@@ -325,8 +335,12 @@ func TestAccountHandler_Get(t *testing.T) {
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 		}
-		if body := rec.Body.String(); !strings.Contains(body, "invalid uuid") {
-			t.Fatalf("body = %q, want to contain %q", body, "invalid uuid")
+		var errResp ErrorResponse
+		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+			t.Fatalf("failed to decode error response JSON: %v", err)
+		}
+		if errResp.Error.Message != "invalid uuid" {
+			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "invalid uuid")
 		}
 	})
 
@@ -370,8 +384,12 @@ func TestAccountHandler_Get(t *testing.T) {
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 		}
-		if body := rec.Body.String(); !strings.Contains(body, http.StatusText(http.StatusInternalServerError)) {
-			t.Fatalf("body = %q, want to contain %q", body, http.StatusText(http.StatusInternalServerError))
+		var errResp ErrorResponse
+		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+			t.Fatalf("failed to decode error response JSON: %v", err)
+		}
+		if errResp.Error.Code != "internal" {
+			t.Fatalf("error.code = %q, want %q", errResp.Error.Code, "internal")
 		}
 	})
 }

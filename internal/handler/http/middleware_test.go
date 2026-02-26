@@ -4,9 +4,9 @@ import (
 	"33r01b/expense-tracker/internal/config"
 	"33r01b/expense-tracker/internal/security"
 	"33r01b/expense-tracker/internal/security/auth"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -43,8 +43,12 @@ func TestAuthMiddleware(t *testing.T) {
 		if nextCalled {
 			t.Fatal("next handler should not be called")
 		}
-		if body := rec.Body.String(); !strings.Contains(body, "Authorization header not provided") {
-			t.Fatalf("body = %q, want to contain %q", body, "Authorization header not provided")
+		var errResp ErrorResponse
+		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+			t.Fatalf("failed to decode error response JSON: %v", err)
+		}
+		if errResp.Error.Message != "Authorization header not provided" {
+			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "Authorization header not provided")
 		}
 	})
 
@@ -69,8 +73,12 @@ func TestAuthMiddleware(t *testing.T) {
 		if nextCalled {
 			t.Fatal("next handler should not be called")
 		}
-		if body := rec.Body.String(); !strings.Contains(body, "Invalid token") {
-			t.Fatalf("body = %q, want to contain %q", body, "Invalid token")
+		var errResp ErrorResponse
+		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+			t.Fatalf("failed to decode error response JSON: %v", err)
+		}
+		if errResp.Error.Message != "Invalid token" {
+			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "Invalid token")
 		}
 	})
 

@@ -36,28 +36,28 @@ func (ah *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		}
 
 		slog.ErrorContext(ctx, fmt.Sprintf("failed to login, error: %v", err))
-		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		WriteError(w, InternalError())
 		return
 	}
 
 	isSamePassword, err := ah.securityManager.ComparePassword(a.PasswordHash, req.Password)
 	if err != nil {
 		slog.ErrorContext(ctx, fmt.Sprintf("failed to compare password for login, error: %v", err))
-		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		WriteError(w, InternalError())
 		return
 	}
 
 	if !isSamePassword {
-		http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
+		WriteError(w, UnauthorizedError(http.StatusText(http.StatusUnauthorized), nil))
 		return
 	}
 
 	token, err := ah.securityManager.GenerateToken(a.Uuid)
 	if err != nil {
 		slog.ErrorContext(ctx, fmt.Sprintf("failed to generate token for login, error: %v", err))
-		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		WriteError(w, InternalError())
 		return
 	}
 
-	writeJSON(w, http.StatusOK, NewAuthTokenResponse(token))
+	WriteSuccess(w, http.StatusOK, NewAuthTokenResponse(token))
 }

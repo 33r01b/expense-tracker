@@ -78,10 +78,11 @@ func TestAuthHandler_Login(t *testing.T) {
 			t.Fatalf("Content-Type = %q, want %q", got, "application/json")
 		}
 
-		var resp AuthTokenResponse
-		if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		var envelope DataResponse[AuthTokenResponse]
+		if err := json.NewDecoder(rec.Body).Decode(&envelope); err != nil {
 			t.Fatalf("failed to decode response JSON: %v", err)
 		}
+		resp := envelope.Data
 		if resp.AccessToken == "" {
 			t.Fatal("access_token is empty")
 		}
@@ -104,8 +105,12 @@ func TestAuthHandler_Login(t *testing.T) {
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 		}
-		if body := rec.Body.String(); !strings.Contains(body, "invalid json body") {
-			t.Fatalf("body = %q, want to contain %q", body, "invalid json body")
+		var errResp ErrorResponse
+		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+			t.Fatalf("failed to decode error response JSON: %v", err)
+		}
+		if errResp.Error.Message != "invalid json body" {
+			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "invalid json body")
 		}
 	})
 

@@ -13,14 +13,14 @@ func AuthMiddleware(sm *security.Manager) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			authHeader := r.Header.Get("Authorization")
 			if authHeader == "" {
-				http.Error(w, "Authorization header not provided", http.StatusUnauthorized)
+				WriteError(w, UnauthorizedError("Authorization header not provided", nil))
 				return
 			}
 
 			ts := strings.TrimPrefix(authHeader, "Bearer ")
 			authContext, err := sm.ParseToken(ts)
 			if err != nil {
-				http.Error(w, "Invalid token", http.StatusUnauthorized)
+				WriteError(w, UnauthorizedError("Invalid token", nil))
 				return
 			}
 
