@@ -1,4 +1,4 @@
-package http
+package httpx
 
 import (
 	"33r01b/expense-tracker/internal/config"
@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -53,9 +54,11 @@ func newTestRouter(repo *accountRepoMock) (*config.Config, http.Handler) {
 		},
 		Api: config.ApiConfig{
 			Port:           3000,
-			RequestTimeout: 30 * time.Second,
+			HandlerTimeout: 30 * time.Second,
 		},
 	}
+
+	var isShuttingDown atomic.Bool
 
 	am := service.NewAccountManager(repo)
 	sm := security.NewManager(&cfg.Security)
@@ -65,6 +68,7 @@ func newTestRouter(repo *accountRepoMock) (*config.Config, http.Handler) {
 		sm,
 		NewAuthHandler(am, sm),
 		NewAccountHandler(am, sm),
+		NewMonitorHandler(&isShuttingDown),
 	)
 }
 

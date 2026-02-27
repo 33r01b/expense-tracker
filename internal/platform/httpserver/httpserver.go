@@ -4,23 +4,32 @@ import (
 	"33r01b/expense-tracker/internal/config"
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 )
 
 type Server struct {
-	Port    int
-	Handler http.Handler
+	httpServer *http.Server
 }
 
-func New(cfg *config.ApiConfig, h http.Handler) *Server {
-	return &Server{Port: cfg.Port, Handler: h}
-}
+func New(ctx context.Context, cfg *config.ApiConfig, h http.Handler) *Server {
+	addr := fmt.Sprintf(":%d", cfg.Port)
 
-func (s *Server) Run(ctx context.Context) error {
-	err := http.ListenAndServe(fmt.Sprintf(":%d", s.Port), s.Handler)
-	if err != nil {
-		return err
+	return &Server{
+		httpServer: &http.Server{
+			Addr:              addr,
+			Handler:           h,
+			ReadHeaderTimeout: cfg.ServerReadHeaderTimeout,
+			IdleTimeout:       cfg.ServerIdleTimeout,
+			BaseContext:       func(listener net.Listener) context.Context { return ctx },
+		},
 	}
+}
 
-	return nil
+func (s *Server) Run() error {
+	return s.httpServer.ListenAndServe()
+}
+
+func (s *Server) Shutdown(ctx context.Context) error {
+	return s.httpServer.Shutdown(ctx)
 }

@@ -1,4 +1,4 @@
-package http
+package httpx
 
 import (
 	"33r01b/expense-tracker/internal/config"
@@ -20,13 +20,18 @@ func NewRouter(
 	securityManager *security.Manager,
 	authHandler *AuthHandler,
 	accountHandler *AccountHandler,
+	monitorHandler *MonitorHandler,
 ) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.RequestID)
 	r.Use(middleware.RealIP)
-	r.Use(middleware.Timeout(apiConfig.RequestTimeout))
+	r.Use(middleware.Timeout(apiConfig.HandlerTimeout))
+
+	r.Route("/monitor", func(r chi.Router) {
+		r.Get("/health", monitorHandler.Health)
+	})
 
 	r.Post("/login", authHandler.Login)
 

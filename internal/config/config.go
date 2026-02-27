@@ -19,11 +19,22 @@ type Config struct {
 type AppConfig struct {
 	Env string `env:"APP_ENV" env-default:"dev"` // dev|prod|test
 	TZ  string `env:"APP_TZ" env-default:"UTC"`
+
+	// Shutdown
+	ShutdownPeriod      time.Duration `env:"API_SHUTDOWN_PERIOD" env-default:"15s"`
+	ShutdownHardPeriod  time.Duration `env:"API_SHUTDOWN_HARD_PERIOD" env-default:"3s"`
+	ReadinessDrainDelay time.Duration `env:"API_READINESS_DRAIN_DELAY" env-default:"5s"`
 }
 
 type ApiConfig struct {
-	Port           int           `env:"API_PORT" env-default:"3000"`
-	RequestTimeout time.Duration `env:"API_REQUEST_TIMEOUT" env-default:"30s"`
+	Port int `env:"API_PORT" env-default:"3000"`
+
+	// HTTP server-level
+	ServerReadHeaderTimeout time.Duration `env:"API_SERVER_READ_HEADER_TIMEOUT" env-default:"5s"`
+	ServerIdleTimeout       time.Duration `env:"API_SERVER_IDLE_TIMEOUT" env-default:"5s"`
+
+	// Application-level
+	HandlerTimeout time.Duration `env:"API_HANDLER_TIMEOUT" env-default:"30s"`
 }
 
 type DatabaseConfig struct {

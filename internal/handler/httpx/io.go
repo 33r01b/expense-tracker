@@ -1,4 +1,4 @@
-package http
+package httpx
 
 import (
 	"33r01b/expense-tracker/internal/security/auth"
