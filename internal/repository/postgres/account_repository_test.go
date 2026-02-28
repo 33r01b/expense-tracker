@@ -1,63 +1,21 @@
 package postgres_test
 
 import (
-	"33r01b/expense-tracker/internal/bootstrap"
 	"33r01b/expense-tracker/internal/domain"
-	"33r01b/expense-tracker/internal/platform/db"
-	"33r01b/expense-tracker/internal/repository/postgres"
 	"context"
 	"errors"
-	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-func projectRoot() string {
-	_, f, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(f), "..", "..", "..")
-}
-
-func setupTest(t *testing.T) (*postgres.AccountRepository, *pgxpool.Pool) {
-	t.Helper()
-
-	t.Setenv("CONFIG_PATH", filepath.Join(projectRoot(), "test.env"))
-
-	cfg, err := bootstrap.Bootstrap()
-	if err != nil {
-		t.Fatalf("failed to bootstrap: %v", err)
-	}
-
-	ctx := context.Background()
-	pool, err := db.NewPostgresConnection(ctx, &cfg.DB)
-	if err != nil {
-		t.Fatalf("failed to connect to database: %v", err)
-	}
-
-	t.Cleanup(func() {
-		pool.Close()
-	})
-
-	return postgres.NewAccountRepository(pool), pool
-}
-
-func cleanupAccount(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) {
-	t.Helper()
-	_, err := pool.Exec(context.Background(), "DELETE FROM account WHERE uuid = $1", id)
-	if err != nil {
-		t.Fatalf("failed to cleanup account: %v", err)
-	}
-}
 
 func TestAccountRepository_Save(t *testing.T) {
 	repo, pool := setupTest(t)
 	ctx := context.Background()
 
 	t.Run("saves a new account", func(t *testing.T) {
-		account := &domain.Account{
+		account := domain.Account{
 			Uuid:         uuid.New(),
 			FirstName:    "John",
 			LastName:     "Doe",
@@ -109,7 +67,7 @@ func TestAccountRepository_Save(t *testing.T) {
 		email := "duplicate+" + uuid.NewString() + "@test.com"
 		now := time.Now().UTC().Truncate(time.Microsecond)
 
-		first := &domain.Account{
+		first := domain.Account{
 			Uuid:         uuid.New(),
 			FirstName:    "Jane",
 			LastName:     "Doe",
@@ -125,7 +83,7 @@ func TestAccountRepository_Save(t *testing.T) {
 			t.Fatalf("Save() first account error = %v", err)
 		}
 
-		second := &domain.Account{
+		second := domain.Account{
 			Uuid:         uuid.New(),
 			FirstName:    "Another",
 			LastName:     "User",
@@ -146,7 +104,7 @@ func TestAccountRepository_Save(t *testing.T) {
 		id := uuid.New()
 		now := time.Now().UTC().Truncate(time.Microsecond)
 
-		first := &domain.Account{
+		first := domain.Account{
 			Uuid:         id,
 			FirstName:    "First",
 			LastName:     "User",
@@ -162,7 +120,7 @@ func TestAccountRepository_Save(t *testing.T) {
 			t.Fatalf("Save() first account error = %v", err)
 		}
 
-		second := &domain.Account{
+		second := domain.Account{
 			Uuid:         id,
 			FirstName:    "Second",
 			LastName:     "User",
@@ -185,7 +143,7 @@ func TestAccountRepository_GetByUuid(t *testing.T) {
 
 	t.Run("returns saved account by uuid", func(t *testing.T) {
 		now := time.Now().UTC().Truncate(time.Microsecond)
-		account := &domain.Account{
+		account := domain.Account{
 			Uuid:         uuid.New(),
 			FirstName:    "John",
 			LastName:     "Doe",
@@ -254,7 +212,7 @@ func TestAccountRepository_GetByEmail(t *testing.T) {
 
 	t.Run("returns saved account by email", func(t *testing.T) {
 		now := time.Now().UTC().Truncate(time.Microsecond)
-		account := &domain.Account{
+		account := domain.Account{
 			Uuid:         uuid.New(),
 			FirstName:    "John",
 			LastName:     "Doe",

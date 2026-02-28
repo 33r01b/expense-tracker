@@ -35,9 +35,13 @@ func newRouterForTest(t *testing.T, handlerTimeout time.Duration, repo *accountR
 	return NewRouter(
 		&cfg.Api,
 		sm,
+		NewMonitorHandler(isShuttingDown),
 		NewAuthHandler(am, sm),
 		NewAccountHandler(am, sm),
-		NewMonitorHandler(isShuttingDown),
+		NewExpenseCategoryHandler(
+			service.NewExpenseCategoryManager(&expenseCategoryRepoMock{}),
+			am,
+		),
 	)
 }
 

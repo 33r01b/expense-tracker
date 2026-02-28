@@ -23,7 +23,7 @@ func (ah *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	var req LoginRequest
-	if !decodeJSON(w, r, &req) {
+	if !DecodeJSON(w, r, &req) {
 		return
 	}
 
@@ -31,7 +31,7 @@ func (ah *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var notFoundErr domain.AccountNotFoundError
 		if errors.As(err, &notFoundErr) {
-			http.NotFound(w, r)
+			WriteError(w, UnauthorizedError(http.StatusText(http.StatusUnauthorized), nil))
 			return
 		}
 

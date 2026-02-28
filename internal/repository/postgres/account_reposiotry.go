@@ -18,13 +18,14 @@ func NewAccountRepository(conn *pgxpool.Pool) *AccountRepository {
 	return &AccountRepository{conn: conn}
 }
 
-func (r *AccountRepository) Save(ctx context.Context, a *domain.Account) error {
+func (r *AccountRepository) Save(ctx context.Context, a domain.Account) error {
+	const q = `
+		INSERT INTO account (uuid, first_name, last_name, email, password_hash, created_at, updated_at) 
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+	`
 	_, err := r.conn.Exec(
 		ctx,
-		`
-			INSERT INTO account (uuid, first_name, last_name, email, password_hash, created_at, updated_at) 
-			VALUES ($1, $2, $3, $4, $5, $6, $7)
-		`,
+		q,
 		a.Uuid,
 		a.FirstName,
 		a.LastName,
@@ -41,18 +42,15 @@ func (r *AccountRepository) Save(ctx context.Context, a *domain.Account) error {
 	return nil
 }
 
-func (r *AccountRepository) GetByUuid(ctx context.Context, uuid uuid.UUID) (*domain.Account, error) {
+func (r *AccountRepository) GetByUuid(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+	const q = `
+		SELECT uuid, first_name, last_name, email, password_hash, created_at, updated_at
+		FROM account
+		WHERE uuid = $1
+	`
 	var a domain.Account
 
-	err := r.conn.QueryRow(
-		ctx,
-		`
-			SELECT uuid, first_name, last_name, email, password_hash, created_at, updated_at
-			FROM account
-			WHERE uuid = $1
-		`,
-		uuid,
-	).Scan(
+	err := r.conn.QueryRow(ctx, q, accountUuid).Scan(
 		&a.Uuid,
 		&a.FirstName,
 		&a.LastName,
@@ -63,7 +61,7 @@ func (r *AccountRepository) GetByUuid(ctx context.Context, uuid uuid.UUID) (*dom
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, domain.NewAccountNotFoundErrorByUuid(uuid)
+			return nil, domain.NewAccountNotFoundErrorByUuid(accountUuid)
 		}
 
 		return nil, err
@@ -73,17 +71,14 @@ func (r *AccountRepository) GetByUuid(ctx context.Context, uuid uuid.UUID) (*dom
 }
 
 func (r *AccountRepository) GetByEmail(ctx context.Context, email string) (*domain.Account, error) {
+	const q = `
+		SELECT uuid, first_name, last_name, email, password_hash, created_at, updated_at
+		FROM account
+		WHERE email = $1
+	`
 	var a domain.Account
 
-	err := r.conn.QueryRow(
-		ctx,
-		`
-			SELECT uuid, first_name, last_name, email, password_hash, created_at, updated_at
-			FROM account
-			WHERE email = $1
-		`,
-		email,
-	).Scan(
+	err := r.conn.QueryRow(ctx, q, email).Scan(
 		&a.Uuid,
 		&a.FirstName,
 		&a.LastName,

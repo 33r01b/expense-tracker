@@ -4,7 +4,7 @@ import (
 	"33r01b/expense-tracker/internal/config"
 	"33r01b/expense-tracker/internal/domain"
 	"33r01b/expense-tracker/internal/security"
-	"33r01b/expense-tracker/internal/security/auth"
+	securityauth "33r01b/expense-tracker/internal/security/auth"
 	"33r01b/expense-tracker/internal/service"
 	"context"
 	"encoding/json"
@@ -12,20 +12,20 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 )
 
 type accountRepoMock struct {
-	saveFn       func(ctx context.Context, a *domain.Account) error
+	saveFn       func(ctx context.Context, a domain.Account) error
 	getByUuidFn  func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error)
 	getByEmailFn func(ctx context.Context, email string) (*domain.Account, error)
 }
 
-func (m *accountRepoMock) Save(ctx context.Context, a *domain.Account) error {
+func (m *accountRepoMock) Save(ctx context.Context, a domain.Account) error {
 	if m.saveFn != nil {
 		return m.saveFn(ctx, a)
 	}
@@ -46,59 +46,55 @@ func (m *accountRepoMock) GetByEmail(ctx context.Context, email string) (*domain
 	return nil, nil
 }
 
-func newTestRouter(repo *accountRepoMock) (*config.Config, http.Handler) {
-	cfg := &config.Config{
-		Security: config.SecurityConfig{
-			JWTSecretKey: "test-secret",
-			JWTLifetime:  15 * time.Minute,
-		},
-		Api: config.ApiConfig{
-			Port:           3000,
-			HandlerTimeout: 30 * time.Second,
-		},
-	}
-
-	var isShuttingDown atomic.Bool
-
+func newTestAccountHandler(repo *accountRepoMock) *AccountHandler {
 	am := service.NewAccountManager(repo)
-	sm := security.NewManager(&cfg.Security)
+	sm := security.NewManager(&config.SecurityConfig{
+		JWTSecretKey: "test-secret",
+		JWTLifetime:  15 * time.Minute,
+	})
 
-	return cfg, NewRouter(
-		&cfg.Api,
-		sm,
-		NewAuthHandler(am, sm),
-		NewAccountHandler(am, sm),
-		NewMonitorHandler(&isShuttingDown),
-	)
+	return NewAccountHandler(am, sm)
 }
 
-func makeAuthHeader(t *testing.T, cfg *config.Config, uid uuid.UUID) string {
-	t.Helper()
+func withAccountUUIDCtx(req *http.Request, uid uuid.UUID) *http.Request {
+	ctx := context.WithValue(req.Context(), securityauth.AccountUuidContextKey, uid)
+	return req.WithContext(ctx)
+}
 
-	token, err := auth.NewJWT(&cfg.Security).GenerateToken(uid)
-	if err != nil {
-		t.Fatalf("GenerateToken() error = %v", err)
-	}
+func withInvalidAccountUUIDCtx(req *http.Request) *http.Request {
+	ctx := context.WithValue(req.Context(), securityauth.AccountUuidContextKey, "not-a-uuid")
+	return req.WithContext(ctx)
+}
 
-	return token.TokenType + " " + token.AccessToken
+func withAccountUUIDURLParam(req *http.Request, uid uuid.UUID) *http.Request {
+	routeCtx := chi.NewRouteContext()
+	routeCtx.URLParams.Add("accountUuid", uid.String())
+	ctx := context.WithValue(req.Context(), chi.RouteCtxKey, routeCtx)
+	return req.WithContext(ctx)
+}
+
+func withRawAccountUUIDURLParam(req *http.Request, raw string) *http.Request {
+	routeCtx := chi.NewRouteContext()
+	routeCtx.URLParams.Add("accountUuid", raw)
+	ctx := context.WithValue(req.Context(), chi.RouteCtxKey, routeCtx)
+	return req.WithContext(ctx)
 }
 
 func TestAccountHandler_Create(t *testing.T) {
 	t.Run("returns 200 and create account response", func(t *testing.T) {
-		now := time.Date(2026, time.February, 23, 10, 0, 0, 0, time.UTC)
-		uid := uuid.New()
+		var savedAccount domain.Account
+		saveCalled := false
 
 		repo := &accountRepoMock{
-			saveFn: func(ctx context.Context, a *domain.Account) error {
-				a.Uuid = uid
-				a.CreatedAt = now
-				a.UpdatedAt = now
+			saveFn: func(ctx context.Context, a domain.Account) error {
+				savedAccount = a
+				saveCalled = true
 				return nil
 			},
 		}
-		_, router := newTestRouter(repo)
+		handler := newTestAccountHandler(repo)
 
-		req := httptest.NewRequest(http.MethodPost, "/accounts/", strings.NewReader(`{
+		req := httptest.NewRequest(http.MethodPost, "/account/", strings.NewReader(`{
 			"FirstName":"John",
 			"LastName":"Doe",
 			"Email":"john.doe@test.com",
@@ -106,7 +102,7 @@ func TestAccountHandler_Create(t *testing.T) {
 		}`))
 		rec := httptest.NewRecorder()
 
-		router.ServeHTTP(rec, req)
+		handler.Create(rec, req)
 
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
@@ -120,9 +116,12 @@ func TestAccountHandler_Create(t *testing.T) {
 			t.Fatalf("failed to decode response JSON: %v", err)
 		}
 		resp := envelope.Data
+		if !saveCalled {
+			t.Fatal("repo.Save was not called")
+		}
 
-		if resp.Account.Uuid != uid.String() {
-			t.Errorf("account.uuid = %q, want %q", resp.Account.Uuid, uid.String())
+		if resp.Account.Uuid != savedAccount.Uuid.String() {
+			t.Errorf("account.uuid = %q, want %q", resp.Account.Uuid, savedAccount.Uuid.String())
 		}
 		if resp.Account.FirstName != "John" {
 			t.Errorf("account.first_name = %q, want %q", resp.Account.FirstName, "John")
@@ -133,8 +132,8 @@ func TestAccountHandler_Create(t *testing.T) {
 		if resp.Account.Email != "john.doe@test.com" {
 			t.Errorf("account.email = %q, want %q", resp.Account.Email, "john.doe@test.com")
 		}
-		if !resp.Account.CreatedAt.Equal(now) {
-			t.Errorf("account.created_at = %v, want %v", resp.Account.CreatedAt, now)
+		if !resp.Account.CreatedAt.Equal(savedAccount.CreatedAt) {
+			t.Errorf("account.created_at = %v, want %v", resp.Account.CreatedAt, savedAccount.CreatedAt)
 		}
 		if resp.Token.AccessToken == "" {
 			t.Fatal("token.access_token is empty")
@@ -149,12 +148,12 @@ func TestAccountHandler_Create(t *testing.T) {
 
 	t.Run("returns 400 for invalid JSON", func(t *testing.T) {
 		repo := &accountRepoMock{}
-		_, router := newTestRouter(repo)
+		handler := newTestAccountHandler(repo)
 
-		req := httptest.NewRequest(http.MethodPost, "/accounts/", strings.NewReader(`{"FirstName":"John"`))
+		req := httptest.NewRequest(http.MethodPost, "/account/", strings.NewReader(`{"FirstName":"John"`))
 		rec := httptest.NewRecorder()
 
-		router.ServeHTTP(rec, req)
+		handler.Create(rec, req)
 
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -170,13 +169,13 @@ func TestAccountHandler_Create(t *testing.T) {
 
 	t.Run("returns 500 when account manager fails", func(t *testing.T) {
 		repo := &accountRepoMock{
-			saveFn: func(ctx context.Context, a *domain.Account) error {
+			saveFn: func(ctx context.Context, a domain.Account) error {
 				return errors.New("db error")
 			},
 		}
-		_, router := newTestRouter(repo)
+		handler := newTestAccountHandler(repo)
 
-		req := httptest.NewRequest(http.MethodPost, "/accounts/", strings.NewReader(`{
+		req := httptest.NewRequest(http.MethodPost, "/account/", strings.NewReader(`{
 			"FirstName":"John",
 			"LastName":"Doe",
 			"Email":"john.doe@test.com",
@@ -184,7 +183,7 @@ func TestAccountHandler_Create(t *testing.T) {
 		}`))
 		rec := httptest.NewRecorder()
 
-		router.ServeHTTP(rec, req)
+		handler.Create(rec, req)
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
@@ -200,41 +199,43 @@ func TestAccountHandler_Create(t *testing.T) {
 }
 
 func TestAccountHandler_Get(t *testing.T) {
-	t.Run("returns 401 without authorization header", func(t *testing.T) {
+	t.Run("returns 401 when account uuid missing in context", func(t *testing.T) {
 		uid := uuid.New()
 		repo := &accountRepoMock{
 			getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
-				t.Fatal("repo.GetByUuid should not be called without auth header")
+				t.Fatal("repo.GetByUuid should not be called without account uuid in context")
 				return nil, nil
 			},
 		}
-		_, router := newTestRouter(repo)
+		handler := newTestAccountHandler(repo)
 
-		req := httptest.NewRequest(http.MethodGet, "/accounts/"+uid.String(), nil)
+		req := httptest.NewRequest(http.MethodGet, "/account/"+uid.String(), nil)
+		req = withAccountUUIDURLParam(req, uid)
 		rec := httptest.NewRecorder()
 
-		router.ServeHTTP(rec, req)
+		handler.Get(rec, req)
 
 		if rec.Code != http.StatusUnauthorized {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
 		}
 	})
 
-	t.Run("returns 401 for invalid token", func(t *testing.T) {
+	t.Run("returns 401 when account uuid in context has invalid type", func(t *testing.T) {
 		uid := uuid.New()
 		repo := &accountRepoMock{
 			getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
-				t.Fatal("repo.GetByUuid should not be called with invalid token")
+				t.Fatal("repo.GetByUuid should not be called with invalid account uuid context type")
 				return nil, nil
 			},
 		}
-		_, router := newTestRouter(repo)
+		handler := newTestAccountHandler(repo)
 
-		req := httptest.NewRequest(http.MethodGet, "/accounts/"+uid.String(), nil)
-		req.Header.Set("Authorization", "Bearer invalid.token.value")
+		req := httptest.NewRequest(http.MethodGet, "/account/"+uid.String(), nil)
+		req = withAccountUUIDURLParam(req, uid)
+		req = withInvalidAccountUUIDCtx(req)
 		rec := httptest.NewRecorder()
 
-		router.ServeHTTP(rec, req)
+		handler.Get(rec, req)
 
 		if rec.Code != http.StatusUnauthorized {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
@@ -252,13 +253,14 @@ func TestAccountHandler_Get(t *testing.T) {
 				return nil, nil
 			},
 		}
-		cfg, router := newTestRouter(repo)
+		handler := newTestAccountHandler(repo)
 
-		req := httptest.NewRequest(http.MethodGet, "/accounts/"+requestedUID.String(), nil)
-		req.Header.Set("Authorization", makeAuthHeader(t, cfg, tokenUID))
+		req := httptest.NewRequest(http.MethodGet, "/account/"+requestedUID.String(), nil)
+		req = withAccountUUIDURLParam(req, requestedUID)
+		req = withAccountUUIDCtx(req, tokenUID)
 		rec := httptest.NewRecorder()
 
-		router.ServeHTTP(rec, req)
+		handler.Get(rec, req)
 
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
@@ -288,13 +290,14 @@ func TestAccountHandler_Get(t *testing.T) {
 				}, nil
 			},
 		}
-		cfg, router := newTestRouter(repo)
+		handler := newTestAccountHandler(repo)
 
-		req := httptest.NewRequest(http.MethodGet, "/accounts/"+uid.String(), nil)
-		req.Header.Set("Authorization", makeAuthHeader(t, cfg, uid))
+		req := httptest.NewRequest(http.MethodGet, "/account/"+uid.String(), nil)
+		req = withAccountUUIDURLParam(req, uid)
+		req = withAccountUUIDCtx(req, uid)
 		rec := httptest.NewRecorder()
 
-		router.ServeHTTP(rec, req)
+		handler.Get(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -328,13 +331,14 @@ func TestAccountHandler_Get(t *testing.T) {
 
 	t.Run("returns 400 for invalid uuid with valid token", func(t *testing.T) {
 		repo := &accountRepoMock{}
-		cfg, router := newTestRouter(repo)
+		handler := newTestAccountHandler(repo)
 
-		req := httptest.NewRequest(http.MethodGet, "/accounts/not-a-uuid", nil)
-		req.Header.Set("Authorization", makeAuthHeader(t, cfg, uuid.New()))
+		req := httptest.NewRequest(http.MethodGet, "/account/not-a-uuid", nil)
+		req = withRawAccountUUIDURLParam(req, "not-a-uuid")
+		req = withAccountUUIDCtx(req, uuid.New())
 		rec := httptest.NewRecorder()
 
-		router.ServeHTTP(rec, req)
+		handler.Get(rec, req)
 
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -356,13 +360,14 @@ func TestAccountHandler_Get(t *testing.T) {
 				return nil, domain.NewAccountNotFoundErrorByUuid(accountUuid)
 			},
 		}
-		cfg, router := newTestRouter(repo)
+		handler := newTestAccountHandler(repo)
 
-		req := httptest.NewRequest(http.MethodGet, "/accounts/"+uid.String(), nil)
-		req.Header.Set("Authorization", makeAuthHeader(t, cfg, uid))
+		req := httptest.NewRequest(http.MethodGet, "/account/"+uid.String(), nil)
+		req = withAccountUUIDURLParam(req, uid)
+		req = withAccountUUIDCtx(req, uid)
 		rec := httptest.NewRecorder()
 
-		router.ServeHTTP(rec, req)
+		handler.Get(rec, req)
 
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -377,13 +382,14 @@ func TestAccountHandler_Get(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}
-		cfg, router := newTestRouter(repo)
+		handler := newTestAccountHandler(repo)
 
-		req := httptest.NewRequest(http.MethodGet, "/accounts/"+uid.String(), nil)
-		req.Header.Set("Authorization", makeAuthHeader(t, cfg, uid))
+		req := httptest.NewRequest(http.MethodGet, "/account/"+uid.String(), nil)
+		req = withAccountUUIDURLParam(req, uid)
+		req = withAccountUUIDCtx(req, uid)
 		rec := httptest.NewRecorder()
 
-		router.ServeHTTP(rec, req)
+		handler.Get(rec, req)
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)

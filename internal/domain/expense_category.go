@@ -10,7 +10,7 @@ type ExpenseCategory struct {
 	Uuid        uuid.UUID
 	Name        string
 	Description string
-	Account     Account
+	AccountUuid uuid.UUID
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }

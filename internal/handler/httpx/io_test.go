@@ -82,7 +82,7 @@ func TestDecodeJSON(t *testing.T) {
 			rec := httptest.NewRecorder()
 
 			var result testStruct
-			isValid := decodeJSON(rec, req, &result)
+			isValid := DecodeJSON(rec, req, &result)
 
 			if isValid != tt.expectValid {
 				t.Errorf("Expected valid: %v, got: %v", tt.expectValid, isValid)
@@ -147,7 +147,7 @@ func TestParseUUIDFromURLParam(t *testing.T) {
 			}
 			rec := httptest.NewRecorder()
 
-			parsed, ok := parseUUIDFromURLParam(rec, req, tt.key)
+			parsed, ok := ParseUUIDFromURLParam(rec, req, tt.key)
 
 			if ok != tt.wantOK {
 				t.Fatalf("ok = %v, want %v", ok, tt.wantOK)

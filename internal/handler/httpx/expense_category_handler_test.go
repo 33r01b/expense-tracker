@@ -1,0 +1,420 @@
+package httpx
+
+import (
+	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security/auth"
+	"33r01b/expense-tracker/internal/service"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+)
+
+type expenseCategoryAccountRepoMock struct {
+	getByUuidFn func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error)
+}
+
+func (m *expenseCategoryAccountRepoMock) Save(ctx context.Context, a domain.Account) error {
+	return nil
+}
+
+func (m *expenseCategoryAccountRepoMock) GetByUuid(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+	if m.getByUuidFn != nil {
+		return m.getByUuidFn(ctx, accountUuid)
+	}
+	return nil, nil
+}
+
+func (m *expenseCategoryAccountRepoMock) GetByEmail(ctx context.Context, email string) (*domain.Account, error) {
+	return nil, nil
+}
+
+type expenseCategoryRepoMock struct {
+	saveFn          func(ctx context.Context, category *domain.ExpenseCategory) error
+	getByUuidFn     func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error)
+	findByAccountFn func(ctx context.Context, accountUuid uuid.UUID) ([]domain.ExpenseCategory, error)
+}
+
+func (m *expenseCategoryRepoMock) Save(ctx context.Context, category *domain.ExpenseCategory) error {
+	if m.saveFn != nil {
+		return m.saveFn(ctx, category)
+	}
+	return nil
+}
+
+func (m *expenseCategoryRepoMock) GetByUuid(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+	if m.getByUuidFn != nil {
+		return m.getByUuidFn(ctx, categoryUuid)
+	}
+	return nil, nil
+}
+
+func (m *expenseCategoryRepoMock) FindByAccount(ctx context.Context, accountUuid uuid.UUID) ([]domain.ExpenseCategory, error) {
+	if m.findByAccountFn != nil {
+		return m.findByAccountFn(ctx, accountUuid)
+	}
+	return nil, nil
+}
+
+func newExpenseCategoryHandlerForTest(
+	accountRepo *expenseCategoryAccountRepoMock,
+	categoryRepo *expenseCategoryRepoMock,
+) *ExpenseCategoryHandler {
+	return NewExpenseCategoryHandler(
+		service.NewExpenseCategoryManager(categoryRepo),
+		service.NewAccountManager(accountRepo),
+	)
+}
+
+func requestWithAccountUUID(req *http.Request, uid uuid.UUID) *http.Request {
+	ctx := context.WithValue(req.Context(), auth.AccountUuidContextKey, uid)
+	return req.WithContext(ctx)
+}
+
+func requestWithURLParam(req *http.Request, key, value string) *http.Request {
+	routeCtx := chi.NewRouteContext()
+	routeCtx.URLParams.Add(key, value)
+
+	ctx := context.WithValue(req.Context(), chi.RouteCtxKey, routeCtx)
+	return req.WithContext(ctx)
+}
+
+func TestExpenseCategoryHandler_Create(t *testing.T) {
+	t.Run("returns 401 when account uuid missing in context", func(t *testing.T) {
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{},
+			&expenseCategoryRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/categories", strings.NewReader(`{"Name":"Food"}`))
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+	})
+
+	t.Run("returns 400 for invalid json", func(t *testing.T) {
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{},
+			&expenseCategoryRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/categories", strings.NewReader(`{"Name":"Food"`))
+		req = requestWithAccountUUID(req, uuid.New())
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+	})
+
+	t.Run("returns 500 when account manager returns error", func(t *testing.T) {
+		accountUID := uuid.New()
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{
+				getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+					return nil, errors.New("db error")
+				},
+			},
+			&expenseCategoryRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/categories", strings.NewReader(`{"Name":"Food","Description":"Meals"}`))
+		req = requestWithAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+		}
+	})
+
+	t.Run("returns 201 and category response", func(t *testing.T) {
+		accountUID := uuid.New()
+		now := time.Date(2026, time.February, 28, 12, 0, 0, 0, time.UTC)
+
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{
+				getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+					return &domain.Account{Uuid: accountUID}, nil
+				},
+			},
+			&expenseCategoryRepoMock{
+				saveFn: func(ctx context.Context, category *domain.ExpenseCategory) error {
+					category.Uuid = uuid.New()
+					category.CreatedAt = now
+					category.UpdatedAt = now
+					return nil
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/categories", strings.NewReader(`{"Name":"Food","Description":"Meals"}`))
+		req = requestWithAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
+		}
+
+		var envelope DataResponse[ExpenseCategoryResponse]
+		if err := json.NewDecoder(rec.Body).Decode(&envelope); err != nil {
+			t.Fatalf("failed to decode response JSON: %v", err)
+		}
+		if envelope.Data.Name != "Food" {
+			t.Errorf("name = %q, want %q", envelope.Data.Name, "Food")
+		}
+		if envelope.Data.Description != "Meals" {
+			t.Errorf("description = %q, want %q", envelope.Data.Description, "Meals")
+		}
+		if envelope.Data.AccountUuid != accountUID.String() {
+			t.Errorf("account_uuid = %q, want %q", envelope.Data.AccountUuid, accountUID.String())
+		}
+		if !envelope.Data.CreatedAt.Equal(now) {
+			t.Errorf("created_at = %v, want %v", envelope.Data.CreatedAt, now)
+		}
+	})
+}
+
+func TestExpenseCategoryHandler_Get(t *testing.T) {
+	t.Run("returns 401 when account uuid missing in context", func(t *testing.T) {
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{},
+			&expenseCategoryRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodGet, "/categories/"+uuid.NewString(), nil)
+		req = requestWithURLParam(req, "categoryUuid", uuid.NewString())
+		rec := httptest.NewRecorder()
+
+		handler.Get(rec, req)
+
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+	})
+
+	t.Run("returns 400 for invalid category uuid", func(t *testing.T) {
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{},
+			&expenseCategoryRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodGet, "/categories/not-a-uuid", nil)
+		req = requestWithURLParam(req, "categoryUuid", "not-a-uuid")
+		req = requestWithAccountUUID(req, uuid.New())
+		rec := httptest.NewRecorder()
+
+		handler.Get(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+	})
+
+	t.Run("returns 403 when category belongs to another account", func(t *testing.T) {
+		accountUID := uuid.New()
+		otherUID := uuid.New()
+		categoryUID := uuid.New()
+
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{},
+			&expenseCategoryRepoMock{
+				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+					return &domain.ExpenseCategory{
+						Uuid:        categoryUID,
+						Name:        "Food",
+						AccountUuid: otherUID,
+					}, nil
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodGet, "/categories/"+categoryUID.String(), nil)
+		req = requestWithURLParam(req, "categoryUuid", categoryUID.String())
+		req = requestWithAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Get(rec, req)
+
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+		}
+	})
+
+	t.Run("returns 500 when category manager returns error", func(t *testing.T) {
+		categoryUID := uuid.New()
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{},
+			&expenseCategoryRepoMock{
+				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+					return nil, errors.New("db error")
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodGet, "/categories/"+categoryUID.String(), nil)
+		req = requestWithURLParam(req, "categoryUuid", categoryUID.String())
+		req = requestWithAccountUUID(req, uuid.New())
+		rec := httptest.NewRecorder()
+
+		handler.Get(rec, req)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+		}
+	})
+
+	t.Run("returns 201 and category response", func(t *testing.T) {
+		accountUID := uuid.New()
+		categoryUID := uuid.New()
+		now := time.Date(2026, time.February, 28, 13, 0, 0, 0, time.UTC)
+
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{},
+			&expenseCategoryRepoMock{
+				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+					return &domain.ExpenseCategory{
+						Uuid:        categoryUID,
+						Name:        "Transport",
+						Description: "Taxi and metro",
+						AccountUuid: accountUID,
+						CreatedAt:   now,
+						UpdatedAt:   now,
+					}, nil
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodGet, "/categories/"+categoryUID.String(), nil)
+		req = requestWithURLParam(req, "categoryUuid", categoryUID.String())
+		req = requestWithAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Get(rec, req)
+
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
+		}
+
+		var envelope DataResponse[ExpenseCategoryResponse]
+		if err := json.NewDecoder(rec.Body).Decode(&envelope); err != nil {
+			t.Fatalf("failed to decode response JSON: %v", err)
+		}
+		if envelope.Data.Name != "Transport" {
+			t.Errorf("name = %q, want %q", envelope.Data.Name, "Transport")
+		}
+		if envelope.Data.AccountUuid != accountUID.String() {
+			t.Errorf("account_uuid = %q, want %q", envelope.Data.AccountUuid, accountUID.String())
+		}
+	})
+}
+
+func TestExpenseCategoryHandler_FindByAccount(t *testing.T) {
+	t.Run("returns 401 when account uuid missing in context", func(t *testing.T) {
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{},
+			&expenseCategoryRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodGet, "/categories", nil)
+		rec := httptest.NewRecorder()
+
+		handler.FindByAccount(rec, req)
+
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+	})
+
+	t.Run("returns 500 when category manager returns error", func(t *testing.T) {
+		accountUID := uuid.New()
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{},
+			&expenseCategoryRepoMock{
+				findByAccountFn: func(ctx context.Context, accountUuid uuid.UUID) ([]domain.ExpenseCategory, error) {
+					return nil, errors.New("db error")
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodGet, "/categories", nil)
+		req = requestWithAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.FindByAccount(rec, req)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+		}
+	})
+
+	t.Run("returns 200 and category list", func(t *testing.T) {
+		accountUID := uuid.New()
+		now := time.Date(2026, time.February, 28, 14, 0, 0, 0, time.UTC)
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{},
+			&expenseCategoryRepoMock{
+				findByAccountFn: func(ctx context.Context, accountUuid uuid.UUID) ([]domain.ExpenseCategory, error) {
+					return []domain.ExpenseCategory{
+						{
+							Uuid:        uuid.New(),
+							Name:        "Food",
+							Description: "Meals",
+							AccountUuid: accountUID,
+							CreatedAt:   now,
+							UpdatedAt:   now,
+						},
+						{
+							Uuid:        uuid.New(),
+							Name:        "Transport",
+							Description: "Taxi",
+							AccountUuid: accountUID,
+							CreatedAt:   now,
+							UpdatedAt:   now,
+						},
+					}, nil
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodGet, "/categories", nil)
+		req = requestWithAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.FindByAccount(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+
+		var envelope DataResponse[[]ExpenseCategoryResponse]
+		if err := json.NewDecoder(rec.Body).Decode(&envelope); err != nil {
+			t.Fatalf("failed to decode response JSON: %v", err)
+		}
+		if len(envelope.Data) != 2 {
+			t.Fatalf("len(data) = %d, want 2", len(envelope.Data))
+		}
+		if envelope.Data[0].Name != "Food" {
+			t.Errorf("data[0].name = %q, want %q", envelope.Data[0].Name, "Food")
+		}
+		if envelope.Data[1].Name != "Transport" {
+			t.Errorf("data[1].name = %q, want %q", envelope.Data[1].Name, "Transport")
+		}
+	})
+}

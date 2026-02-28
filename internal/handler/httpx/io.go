@@ -2,6 +2,7 @@ package httpx
 
 import (
 	"33r01b/expense-tracker/internal/security/auth"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,7 +14,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
+func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 
@@ -28,7 +29,7 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	return true
 }
 
-func parseUUIDFromURLParam(w http.ResponseWriter, r *http.Request, key string) (uuid.UUID, bool) {
+func ParseUUIDFromURLParam(w http.ResponseWriter, r *http.Request, key string) (uuid.UUID, bool) {
 	ctx := r.Context()
 	var zero uuid.UUID
 
@@ -49,11 +50,10 @@ func parseUUIDFromURLParam(w http.ResponseWriter, r *http.Request, key string) (
 	return uid, true
 }
 
-func parseAccountUuidFromContext(r *http.Request) (uuid.UUID, bool) {
-	ctx := r.Context()
+func ParseAccountUuidFromContext(ctx context.Context) (uuid.UUID, bool) {
 	var zero uuid.UUID
 
-	accountUuid, ok := r.Context().Value(auth.AccountUuidContextKey).(uuid.UUID)
+	accountUuid, ok := ctx.Value(auth.AccountUuidContextKey).(uuid.UUID)
 	if !ok {
 		slog.ErrorContext(ctx, "account uuid missing or invalid type in context")
 		return zero, false

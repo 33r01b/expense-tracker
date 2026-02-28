@@ -40,9 +40,11 @@ func New(cfg *config.Config) (*App, error) {
 		return nil, err
 	}
 
+	securityManager := security.NewManager(&cfg.Security)
 	accountRepo := postgres.NewAccountRepository(pool)
 	accountManager := service.NewAccountManager(accountRepo)
-	securityManager := security.NewManager(&cfg.Security)
+	categoryRepo := postgres.NewExpenseCategoryRepository(pool)
+	categoryManager := service.NewExpenseCategoryManager(categoryRepo)
 
 	a := &App{
 		cfg:              cfg,
@@ -53,9 +55,10 @@ func New(cfg *config.Config) (*App, error) {
 	r := httpx.NewRouter(
 		&cfg.Api,
 		securityManager,
+		httpx.NewMonitorHandler(&a.isShuttingDown),
 		httpx.NewAuthHandler(accountManager, securityManager),
 		httpx.NewAccountHandler(accountManager, securityManager),
-		httpx.NewMonitorHandler(&a.isShuttingDown),
+		httpx.NewExpenseCategoryHandler(categoryManager, accountManager),
 	)
 
 	a.server = httpserver.New(ongoingCtx, &cfg.Api, r)

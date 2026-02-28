@@ -18,9 +18,10 @@ type Route struct {
 func NewRouter(
 	apiConfig *config.ApiConfig,
 	securityManager *security.Manager,
+	monitorHandler *MonitorHandler,
 	authHandler *AuthHandler,
 	accountHandler *AccountHandler,
-	monitorHandler *MonitorHandler,
+	categoryHandler *ExpenseCategoryHandler,
 ) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
@@ -35,7 +36,7 @@ func NewRouter(
 
 	r.Post("/login", authHandler.Login)
 
-	r.Route("/accounts", func(r chi.Router) {
+	r.Route("/account", func(r chi.Router) {
 		r.Post("/", accountHandler.Create)
 
 		r.Group(func(r chi.Router) {
@@ -43,6 +44,14 @@ func NewRouter(
 
 			r.Get("/{accountUuid}", accountHandler.Get)
 		})
+	})
+
+	r.Route("/category", func(r chi.Router) {
+		r.Use(AuthMiddleware(securityManager))
+
+		r.Post("/", categoryHandler.Create)
+		r.Get("/", categoryHandler.FindByAccount)
+		r.Get("/{categoryUuid}", categoryHandler.Get)
 	})
 
 	return r

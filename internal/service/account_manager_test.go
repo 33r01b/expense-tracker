@@ -10,12 +10,12 @@ import (
 )
 
 type accountRepoMock struct {
-	saveFn       func(ctx context.Context, a *domain.Account) error
+	saveFn       func(ctx context.Context, a domain.Account) error
 	getByUuidFn  func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error)
 	getByEmailFn func(ctx context.Context, email string) (*domain.Account, error)
 }
 
-func (m *accountRepoMock) Save(ctx context.Context, a *domain.Account) error {
+func (m *accountRepoMock) Save(ctx context.Context, a domain.Account) error {
 	if m.saveFn != nil {
 		return m.saveFn(ctx, a)
 	}
@@ -48,12 +48,14 @@ func TestAccountManager_CreateAccount_Success(t *testing.T) {
 	}
 
 	var gotCtx context.Context
-	var gotAccount *domain.Account
+	var gotAccount domain.Account
+	var saveCalled bool
 
 	repo := &accountRepoMock{
-		saveFn: func(ctx context.Context, a *domain.Account) error {
+		saveFn: func(ctx context.Context, a domain.Account) error {
 			gotCtx = ctx
 			gotAccount = a
+			saveCalled = true
 			return nil
 		},
 	}
@@ -67,16 +69,12 @@ func TestAccountManager_CreateAccount_Success(t *testing.T) {
 	if account == nil {
 		t.Fatal("CreateAccount() returned nil account")
 	}
-	if gotAccount == nil {
+	if !saveCalled {
 		t.Fatal("repo.Save was not called")
 	}
 	if gotCtx != ctx {
 		t.Errorf("ctx passed to Save differs from input ctx")
 	}
-	if account != gotAccount {
-		t.Errorf("CreateAccount() returned different account pointer than passed to repo.Save")
-	}
-
 	if account.FirstName != in.FirstName {
 		t.Errorf("FirstName = %q, want %q", account.FirstName, in.FirstName)
 	}
@@ -88,6 +86,18 @@ func TestAccountManager_CreateAccount_Success(t *testing.T) {
 	}
 	if account.PasswordHash == "" {
 		t.Fatal("PasswordHash is empty")
+	}
+	if gotAccount.FirstName != in.FirstName {
+		t.Errorf("saved FirstName = %q, want %q", gotAccount.FirstName, in.FirstName)
+	}
+	if gotAccount.LastName != in.LastName {
+		t.Errorf("saved LastName = %q, want %q", gotAccount.LastName, in.LastName)
+	}
+	if gotAccount.Email != in.Email {
+		t.Errorf("saved Email = %q, want %q", gotAccount.Email, in.Email)
+	}
+	if gotAccount.PasswordHash != in.PasswordHash {
+		t.Errorf("saved PasswordHash = %q, want %q", gotAccount.PasswordHash, in.PasswordHash)
 	}
 }
 
@@ -102,7 +112,7 @@ func TestAccountManager_CreateAccount_RepoError(t *testing.T) {
 	wantErr := errors.New("save failed")
 
 	repo := &accountRepoMock{
-		saveFn: func(ctx context.Context, a *domain.Account) error {
+		saveFn: func(ctx context.Context, a domain.Account) error {
 			return wantErr
 		},
 	}

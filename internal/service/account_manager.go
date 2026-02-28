@@ -8,17 +8,17 @@ import (
 	"github.com/google/uuid"
 )
 
-type AccountRepositoryInterface interface {
-	Save(ctx context.Context, a *domain.Account) error
-	GetByUuid(ctx context.Context, uuid uuid.UUID) (*domain.Account, error)
+type AccountRepository interface {
+	Save(ctx context.Context, a domain.Account) error
+	GetByUuid(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error)
 	GetByEmail(ctx context.Context, email string) (*domain.Account, error)
 }
 
 type AccountManager struct {
-	repo AccountRepositoryInterface
+	repo AccountRepository
 }
 
-func NewAccountManager(repo AccountRepositoryInterface) *AccountManager {
+func NewAccountManager(repo AccountRepository) *AccountManager {
 	return &AccountManager{
 		repo: repo,
 	}
@@ -32,7 +32,7 @@ type CreateAccountInput struct {
 }
 
 func (am *AccountManager) CreateAccount(ctx context.Context, in CreateAccountInput) (*domain.Account, error) {
-	a := &domain.Account{
+	a := domain.Account{
 		Uuid:         uuid.UUID{},
 		FirstName:    in.FirstName,
 		LastName:     in.LastName,
@@ -47,7 +47,7 @@ func (am *AccountManager) CreateAccount(ctx context.Context, in CreateAccountInp
 		return nil, err
 	}
 
-	return a, nil
+	return &a, nil
 }
 
 func (am *AccountManager) GetByUuid(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {

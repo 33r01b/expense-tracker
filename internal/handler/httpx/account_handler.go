@@ -26,13 +26,13 @@ func (ah *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	var req CreateAccountRequest
-	if !decodeJSON(w, r, &req) {
+	if !DecodeJSON(w, r, &req) {
 		return
 	}
 
 	passwordHash, err := ah.securityManager.HashPassword(req.Password)
 	if err != nil {
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to hash account password, error: %v", err))
+		slog.ErrorContext(ctx, fmt.Sprintf("failed to hash account password: %v", err))
 		WriteError(w, InternalError())
 		return
 	}
@@ -44,14 +44,14 @@ func (ah *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 		PasswordHash: passwordHash,
 	})
 	if err != nil {
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to create account, error: %v", err))
+		slog.ErrorContext(ctx, fmt.Sprintf("failed to create account: %v", err))
 		WriteError(w, InternalError())
 		return
 	}
 
 	token, err := ah.securityManager.GenerateToken(a.Uuid)
 	if err != nil {
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to generate token, after account was created, error: %v", err))
+		slog.ErrorContext(ctx, fmt.Sprintf("failed to generate token, after account was created: %v", err))
 		WriteError(w, InternalError())
 		return
 	}
@@ -65,14 +65,14 @@ func (ah *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 func (ah *AccountHandler) Get(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	accountUuid, ok := parseUUIDFromURLParam(w, r, "accountUuid")
+	currentAccountUuid, ok := ParseAccountUuidFromContext(ctx)
 	if !ok {
+		WriteError(w, UnauthorizedError(http.StatusText(http.StatusUnauthorized), nil))
 		return
 	}
 
-	currentAccountUuid, ok := parseAccountUuidFromContext(r)
+	accountUuid, ok := ParseUUIDFromURLParam(w, r, "accountUuid")
 	if !ok {
-		WriteError(w, UnauthorizedError(http.StatusText(http.StatusUnauthorized), nil))
 		return
 	}
 

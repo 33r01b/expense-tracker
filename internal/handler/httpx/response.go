@@ -31,6 +31,7 @@ type AccountResponse struct {
 	LastName  string    `json:"last_name"`
 	Email     string    `json:"email"`
 	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 func NewAccountResponse(a *domain.Account) AccountResponse {
@@ -40,6 +41,7 @@ func NewAccountResponse(a *domain.Account) AccountResponse {
 		LastName:  a.LastName,
 		Email:     a.Email,
 		CreatedAt: a.CreatedAt,
+		UpdatedAt: a.UpdatedAt,
 	}
 }
 
@@ -55,4 +57,32 @@ func NewAuthTokenResponse(t *auth.Token) AuthTokenResponse {
 		TokenType:   t.TokenType,
 		Exp:         t.Exp,
 	}
+}
+
+type ExpenseCategoryResponse struct {
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	AccountUuid string    `json:"account_uuid"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+func NewExpenseCategoryResponse(c *domain.ExpenseCategory) ExpenseCategoryResponse {
+	return ExpenseCategoryResponse{
+		Name:        c.Name,
+		Description: c.Description,
+		AccountUuid: c.AccountUuid.String(),
+		CreatedAt:   c.CreatedAt,
+		UpdatedAt:   c.UpdatedAt,
+	}
+}
+
+func NewExpenseCategoryResponseList(cs []domain.ExpenseCategory) []ExpenseCategoryResponse {
+	list := make([]ExpenseCategoryResponse, 0, len(cs))
+
+	for _, c := range cs {
+		list = append(list, NewExpenseCategoryResponse(&c))
+	}
+
+	return list
 }

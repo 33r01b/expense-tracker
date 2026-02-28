@@ -22,7 +22,7 @@ type authAccountRepoMock struct {
 	getByEmailFn func(ctx context.Context, email string) (*domain.Account, error)
 }
 
-func (m *authAccountRepoMock) Save(ctx context.Context, a *domain.Account) error {
+func (m *authAccountRepoMock) Save(ctx context.Context, a domain.Account) error {
 	return nil
 }
 
@@ -114,7 +114,7 @@ func TestAuthHandler_Login(t *testing.T) {
 		}
 	})
 
-	t.Run("returns 404 when account not found", func(t *testing.T) {
+	t.Run("returns 401 when account not found", func(t *testing.T) {
 		repo := &authAccountRepoMock{
 			getByEmailFn: func(ctx context.Context, email string) (*domain.Account, error) {
 				return nil, domain.NewAccountNotFoundErrorByEmail(email)
@@ -130,8 +130,8 @@ func TestAuthHandler_Login(t *testing.T) {
 
 		handler.Login(rec, req)
 
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
 		}
 	})
 

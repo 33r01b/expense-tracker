@@ -11,3 +11,8 @@ type LoginRequest struct {
 	Email    string
 	Password string
 }
+
+type CreateExpenseCategoryRequest struct {
+	Name        string
+	Description string
+}
