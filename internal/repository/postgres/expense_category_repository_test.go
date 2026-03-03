@@ -233,3 +233,93 @@ func TestExpenseCategoryRepository_FindByAccount(t *testing.T) {
 		}
 	})
 }
+
+func TestExpenseCategoryRepository_Delete(t *testing.T) {
+	accountRepo, pool := setupTest(t)
+	repo := postgres.NewExpenseCategoryRepository(pool)
+	ctx := context.Background()
+
+	accountA := createTestAccount(t, accountRepo, pool)
+	accountB := createTestAccount(t, accountRepo, pool)
+
+	t.Run("deletes category for matching account and category uuid", func(t *testing.T) {
+		now := time.Now().UTC().Truncate(time.Microsecond)
+		category := domain.ExpenseCategory{
+			Uuid:        uuid.New(),
+			Name:        "To delete",
+			Description: "will be deleted",
+			AccountUuid: accountA.Uuid,
+			CreatedAt:   now,
+			UpdatedAt:   now,
+		}
+
+		if err := repo.Save(ctx, &category); err != nil {
+			t.Fatalf("Save() error = %v", err)
+		}
+
+		if err := repo.Delete(ctx, accountA.Uuid, category.Uuid); err != nil {
+			t.Fatalf("Delete() error = %v", err)
+		}
+
+		_, err := repo.GetByUuid(ctx, category.Uuid)
+		var notFoundErr domain.ExpenseCategoryNotFoundError
+		if !errors.As(err, &notFoundErr) {
+			t.Fatalf("GetByUuid() error = %v, want ExpenseCategoryNotFoundError", err)
+		}
+	})
+
+	t.Run("does not delete category for wrong account uuid", func(t *testing.T) {
+		now := time.Now().UTC().Truncate(time.Microsecond)
+		category := domain.ExpenseCategory{
+			Uuid:        uuid.New(),
+			Name:        "Protected",
+			Description: "must stay",
+			AccountUuid: accountA.Uuid,
+			CreatedAt:   now,
+			UpdatedAt:   now,
+		}
+		t.Cleanup(func() { cleanupExpenseCategory(t, pool, category.Uuid) })
+
+		if err := repo.Save(ctx, &category); err != nil {
+			t.Fatalf("Save() error = %v", err)
+		}
+
+		if err := repo.Delete(ctx, accountB.Uuid, category.Uuid); err != nil {
+			t.Fatalf("Delete() with wrong account error = %v", err)
+		}
+
+		got, err := repo.GetByUuid(ctx, category.Uuid)
+		if err != nil {
+			t.Fatalf("GetByUuid() after wrong-account delete error = %v", err)
+		}
+		if got == nil {
+			t.Fatal("GetByUuid() returned nil category")
+		}
+		if got.Uuid != category.Uuid {
+			t.Errorf("Uuid = %v, want %v", got.Uuid, category.Uuid)
+		}
+		if got.AccountUuid != accountA.Uuid {
+			t.Errorf("AccountUuid = %v, want %v", got.AccountUuid, accountA.Uuid)
+		}
+	})
+
+	t.Run("returns error when context is canceled", func(t *testing.T) {
+		cancelCtx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		err := repo.Delete(cancelCtx, accountA.Uuid, uuid.New())
+		if err == nil {
+			t.Fatal("Delete() error = nil, want context canceled")
+		}
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("Delete() error = %v, want %v", err, context.Canceled)
+		}
+	})
+
+	t.Run("does nothing when category does not exist", func(t *testing.T) {
+		err := repo.Delete(ctx, accountA.Uuid, uuid.New())
+		if err != nil {
+			t.Fatalf("Delete() error = %v, want nil", err)
+		}
+	})
+}

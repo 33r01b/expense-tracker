@@ -37,7 +37,7 @@ func (ah *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	a, err := ah.accountManager.CreateAccount(ctx, service.CreateAccountInput{
+	a, err := ah.accountManager.Create(ctx, service.CreateAccountInput{
 		FirstName:    req.FirstName,
 		LastName:     req.LastName,
 		Email:        req.Email,

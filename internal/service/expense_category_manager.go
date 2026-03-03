@@ -12,6 +12,7 @@ type ExpenseCategoryRepository interface {
 	Save(ctx context.Context, category *domain.ExpenseCategory) error
 	GetByUuid(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error)
 	FindByAccount(ctx context.Context, accountUuid uuid.UUID) ([]domain.ExpenseCategory, error)
+	Delete(ctx context.Context, accountUuid uuid.UUID, categoryUuid uuid.UUID) error
 }
 
 type ExpenseCategoryManager struct {
@@ -28,7 +29,7 @@ type CreateExpenseCategoryInput struct {
 	AccountUuid uuid.UUID
 }
 
-func (cm *ExpenseCategoryManager) CreateCategory(
+func (cm *ExpenseCategoryManager) Create(
 	ctx context.Context,
 	in CreateExpenseCategoryInput,
 ) (*domain.ExpenseCategory, error) {
@@ -61,4 +62,8 @@ func (cm *ExpenseCategoryManager) FindByAccount(
 	accountUuid uuid.UUID,
 ) ([]domain.ExpenseCategory, error) {
 	return cm.categoryRepo.FindByAccount(ctx, accountUuid)
+}
+
+func (cm *ExpenseCategoryManager) Delete(ctx context.Context, c *domain.ExpenseCategory) error {
+	return cm.categoryRepo.Delete(ctx, c.AccountUuid, c.Uuid)
 }

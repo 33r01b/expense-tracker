@@ -113,3 +113,17 @@ func (r *ExpenseCategoryRepository) FindByAccount(
 
 	return out, nil
 }
+
+func (r *ExpenseCategoryRepository) Delete(ctx context.Context, accountUuid uuid.UUID, categoryUuid uuid.UUID) error {
+	const q = `
+		DELETE 
+		FROM expense_category
+		WHERE uuid = $1 AND account_uuid = $2
+	`
+	_, err := r.conn.Exec(ctx, q, categoryUuid, accountUuid)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}

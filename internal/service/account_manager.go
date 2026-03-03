@@ -31,7 +31,7 @@ type CreateAccountInput struct {
 	PasswordHash string
 }
 
-func (am *AccountManager) CreateAccount(ctx context.Context, in CreateAccountInput) (*domain.Account, error) {
+func (am *AccountManager) Create(ctx context.Context, in CreateAccountInput) (*domain.Account, error) {
 	a := domain.Account{
 		Uuid:         uuid.UUID{},
 		FirstName:    in.FirstName,

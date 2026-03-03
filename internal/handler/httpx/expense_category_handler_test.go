@@ -40,6 +40,7 @@ type expenseCategoryRepoMock struct {
 	saveFn          func(ctx context.Context, category *domain.ExpenseCategory) error
 	getByUuidFn     func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error)
 	findByAccountFn func(ctx context.Context, accountUuid uuid.UUID) ([]domain.ExpenseCategory, error)
+	deleteFn        func(ctx context.Context, accountUuid uuid.UUID, categoryUuid uuid.UUID) error
 }
 
 func (m *expenseCategoryRepoMock) Save(ctx context.Context, category *domain.ExpenseCategory) error {
@@ -61,6 +62,13 @@ func (m *expenseCategoryRepoMock) FindByAccount(ctx context.Context, accountUuid
 		return m.findByAccountFn(ctx, accountUuid)
 	}
 	return nil, nil
+}
+
+func (m *expenseCategoryRepoMock) Delete(ctx context.Context, accountUuid uuid.UUID, categoryUuid uuid.UUID) error {
+	if m.deleteFn != nil {
+		return m.deleteFn(ctx, accountUuid, categoryUuid)
+	}
+	return nil
 }
 
 func newExpenseCategoryHandlerForTest(
@@ -415,6 +423,174 @@ func TestExpenseCategoryHandler_FindByAccount(t *testing.T) {
 		}
 		if envelope.Data[1].Name != "Transport" {
 			t.Errorf("data[1].name = %q, want %q", envelope.Data[1].Name, "Transport")
+		}
+	})
+}
+
+func TestExpenseCategoryHandler_Delete(t *testing.T) {
+	t.Run("returns 401 when account uuid missing in context", func(t *testing.T) {
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{},
+			&expenseCategoryRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodDelete, "/categories/"+uuid.NewString(), nil)
+		req = requestWithURLParam(req, "categoryUuid", uuid.NewString())
+		rec := httptest.NewRecorder()
+
+		handler.Delete(rec, req)
+
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+	})
+
+	t.Run("returns 400 for invalid category uuid", func(t *testing.T) {
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{},
+			&expenseCategoryRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodDelete, "/categories/not-a-uuid", nil)
+		req = requestWithURLParam(req, "categoryUuid", "not-a-uuid")
+		req = requestWithAccountUUID(req, uuid.New())
+		rec := httptest.NewRecorder()
+
+		handler.Delete(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+	})
+
+	t.Run("returns 404 when category not found", func(t *testing.T) {
+		categoryUID := uuid.New()
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{},
+			&expenseCategoryRepoMock{
+				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+					return nil, domain.NewExpenseCategoryNotFoundErrorByUuid(categoryUuid)
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodDelete, "/categories/"+categoryUID.String(), nil)
+		req = requestWithURLParam(req, "categoryUuid", categoryUID.String())
+		req = requestWithAccountUUID(req, uuid.New())
+		rec := httptest.NewRecorder()
+
+		handler.Delete(rec, req)
+
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+		}
+	})
+
+	t.Run("returns 403 when category belongs to another account", func(t *testing.T) {
+		accountUID := uuid.New()
+		otherUID := uuid.New()
+		categoryUID := uuid.New()
+
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{},
+			&expenseCategoryRepoMock{
+				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+					return &domain.ExpenseCategory{
+						Uuid:        categoryUID,
+						AccountUuid: otherUID,
+					}, nil
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodDelete, "/categories/"+categoryUID.String(), nil)
+		req = requestWithURLParam(req, "categoryUuid", categoryUID.String())
+		req = requestWithAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Delete(rec, req)
+
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+		}
+	})
+
+	t.Run("returns 500 when delete fails", func(t *testing.T) {
+		accountUID := uuid.New()
+		categoryUID := uuid.New()
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{},
+			&expenseCategoryRepoMock{
+				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+					return &domain.ExpenseCategory{
+						Uuid:        categoryUID,
+						AccountUuid: accountUID,
+					}, nil
+				},
+				deleteFn: func(ctx context.Context, accountUuid uuid.UUID, categoryUuid uuid.UUID) error {
+					return errors.New("db error")
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodDelete, "/categories/"+categoryUID.String(), nil)
+		req = requestWithURLParam(req, "categoryUuid", categoryUID.String())
+		req = requestWithAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Delete(rec, req)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+		}
+	})
+
+	t.Run("returns 200 when category deleted", func(t *testing.T) {
+		accountUID := uuid.New()
+		categoryUID := uuid.New()
+		deleteCalled := false
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{},
+			&expenseCategoryRepoMock{
+				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+					return &domain.ExpenseCategory{
+						Uuid:        categoryUID,
+						AccountUuid: accountUID,
+					}, nil
+				},
+				deleteFn: func(ctx context.Context, accountUuid uuid.UUID, categoryUuid uuid.UUID) error {
+					deleteCalled = true
+					if accountUuid != accountUID {
+						t.Fatalf("accountUuid = %s, want %s", accountUuid, accountUID)
+					}
+					if categoryUuid != categoryUID {
+						t.Fatalf("categoryUuid = %s, want %s", categoryUuid, categoryUID)
+					}
+					return nil
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodDelete, "/categories/"+categoryUID.String(), nil)
+		req = requestWithURLParam(req, "categoryUuid", categoryUID.String())
+		req = requestWithAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Delete(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		if !deleteCalled {
+			t.Fatalf("expected delete to be called")
+		}
+
+		var envelope DataResponse[string]
+		if err := json.NewDecoder(rec.Body).Decode(&envelope); err != nil {
+			t.Fatalf("failed to decode response JSON: %v", err)
+		}
+		if envelope.Data != "OK" {
+			t.Fatalf("data = %q, want %q", envelope.Data, "OK")
 		}
 	})
 }

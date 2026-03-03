@@ -62,12 +62,12 @@ func TestAccountManager_CreateAccount_Success(t *testing.T) {
 
 	am := NewAccountManager(repo)
 
-	account, err := am.CreateAccount(ctx, in)
+	account, err := am.Create(ctx, in)
 	if err != nil {
-		t.Fatalf("CreateAccount() error = %v", err)
+		t.Fatalf("Create() error = %v", err)
 	}
 	if account == nil {
-		t.Fatal("CreateAccount() returned nil account")
+		t.Fatal("Create() returned nil account")
 	}
 	if !saveCalled {
 		t.Fatal("repo.Save was not called")
@@ -119,12 +119,12 @@ func TestAccountManager_CreateAccount_RepoError(t *testing.T) {
 
 	am := NewAccountManager(repo)
 
-	account, err := am.CreateAccount(ctx, in)
+	account, err := am.Create(ctx, in)
 	if !errors.Is(err, wantErr) {
-		t.Fatalf("CreateAccount() error = %v, want %v", err, wantErr)
+		t.Fatalf("Create() error = %v, want %v", err, wantErr)
 	}
 	if account != nil {
-		t.Fatalf("CreateAccount() account = %+v, want nil", account)
+		t.Fatalf("Create() account = %+v, want nil", account)
 	}
 }
 

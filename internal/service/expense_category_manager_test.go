@@ -13,6 +13,7 @@ type expenseCategoryRepoMock struct {
 	saveFn          func(ctx context.Context, category *domain.ExpenseCategory) error
 	getByUuidFn     func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error)
 	findByAccountFn func(ctx context.Context, accountUuid uuid.UUID) ([]domain.ExpenseCategory, error)
+	deleteFn        func(ctx context.Context, accountUuid uuid.UUID, categoryUuid uuid.UUID) error
 }
 
 func (m *expenseCategoryRepoMock) Save(ctx context.Context, category *domain.ExpenseCategory) error {
@@ -34,6 +35,13 @@ func (m *expenseCategoryRepoMock) FindByAccount(ctx context.Context, accountUuid
 		return m.findByAccountFn(ctx, accountUuid)
 	}
 	return nil, nil
+}
+
+func (m *expenseCategoryRepoMock) Delete(ctx context.Context, accountUuid uuid.UUID, categoryUuid uuid.UUID) error {
+	if m.deleteFn != nil {
+		return m.deleteFn(ctx, accountUuid, categoryUuid)
+	}
+	return nil
 }
 
 func TestExpenseCategoryManager_CreateCategory_Success(t *testing.T) {
@@ -58,12 +66,12 @@ func TestExpenseCategoryManager_CreateCategory_Success(t *testing.T) {
 
 	cm := NewExpenseCategoryManager(repo)
 
-	category, err := cm.CreateCategory(ctx, in)
+	category, err := cm.Create(ctx, in)
 	if err != nil {
-		t.Fatalf("CreateCategory() error = %v", err)
+		t.Fatalf("Create() error = %v", err)
 	}
 	if category == nil {
-		t.Fatal("CreateCategory() returned nil category")
+		t.Fatal("Create() returned nil category")
 	}
 	if gotCategory == nil {
 		t.Fatal("repo.Save was not called")
@@ -72,7 +80,7 @@ func TestExpenseCategoryManager_CreateCategory_Success(t *testing.T) {
 		t.Errorf("ctx passed to Save differs from input ctx")
 	}
 	if category != gotCategory {
-		t.Errorf("CreateCategory() returned different category pointer than passed to repo.Save")
+		t.Errorf("Create() returned different category pointer than passed to repo.Save")
 	}
 	if category.Name != in.Name {
 		t.Errorf("Name = %q, want %q", category.Name, in.Name)
@@ -102,12 +110,12 @@ func TestExpenseCategoryManager_CreateCategory_RepoError(t *testing.T) {
 
 	cm := NewExpenseCategoryManager(repo)
 
-	category, err := cm.CreateCategory(ctx, in)
+	category, err := cm.Create(ctx, in)
 	if !errors.Is(err, wantErr) {
-		t.Fatalf("CreateCategory() error = %v, want %v", err, wantErr)
+		t.Fatalf("Create() error = %v, want %v", err, wantErr)
 	}
 	if category != nil {
-		t.Fatalf("CreateCategory() category = %+v, want nil", category)
+		t.Fatalf("Create() category = %+v, want nil", category)
 	}
 }
 
@@ -212,5 +220,72 @@ func TestExpenseCategoryManager_FindByAccount(t *testing.T) {
 		if gotCategories[i] != wantCategories[i] {
 			t.Fatalf("FindByAccount() category[%d] = %+v, want %+v", i, gotCategories[i], wantCategories[i])
 		}
+	}
+}
+
+func TestExpenseCategoryManager_Delete_Success(t *testing.T) {
+	ctx := context.Background()
+	accountUuid := uuid.New()
+	categoryUuid := uuid.New()
+	category := &domain.ExpenseCategory{
+		Uuid:        categoryUuid,
+		AccountUuid: accountUuid,
+	}
+
+	var gotCtx context.Context
+	var gotAccountUUID uuid.UUID
+	var gotCategoryUUID uuid.UUID
+	deleteCalled := false
+
+	repo := &expenseCategoryRepoMock{
+		deleteFn: func(ctx context.Context, inAccountUuid uuid.UUID, inCategoryUuid uuid.UUID) error {
+			deleteCalled = true
+			gotCtx = ctx
+			gotAccountUUID = inAccountUuid
+			gotCategoryUUID = inCategoryUuid
+			return nil
+		},
+	}
+
+	cm := NewExpenseCategoryManager(repo)
+
+	if err := cm.Delete(ctx, category); err != nil {
+		t.Fatalf("Delete() error = %v, want nil", err)
+	}
+	if !deleteCalled {
+		t.Fatal("repo.Delete was not called")
+	}
+	if gotCtx != ctx {
+		t.Errorf("ctx passed to Delete differs from input ctx")
+	}
+	if gotAccountUUID != accountUuid {
+		t.Errorf("account uuid passed to Delete = %v, want %v", gotAccountUUID, accountUuid)
+	}
+	if gotCategoryUUID != categoryUuid {
+		t.Errorf("category uuid passed to Delete = %v, want %v", gotCategoryUUID, categoryUuid)
+	}
+}
+
+func TestExpenseCategoryManager_Delete_RepoError(t *testing.T) {
+	ctx := context.Background()
+	accountUuid := uuid.New()
+	categoryUuid := uuid.New()
+	category := &domain.ExpenseCategory{
+		Uuid:        categoryUuid,
+		AccountUuid: accountUuid,
+	}
+	wantErr := errors.New("delete failed")
+
+	repo := &expenseCategoryRepoMock{
+		deleteFn: func(ctx context.Context, inAccountUuid uuid.UUID, inCategoryUuid uuid.UUID) error {
+			return wantErr
+		},
+	}
+
+	cm := NewExpenseCategoryManager(repo)
+
+	err := cm.Delete(ctx, category)
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("Delete() error = %v, want %v", err, wantErr)
 	}
 }
