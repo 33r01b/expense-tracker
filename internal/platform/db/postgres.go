@@ -19,5 +19,15 @@ func NewPostgresConnection(ctx context.Context, cfg *config.DatabaseConfig) (*pg
 		cfg.SSLMode,
 	)
 
-	return pgxpool.New(ctx, databaseUrl)
+	pool, err := pgxpool.New(ctx, databaseUrl)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, err
+	}
+
+	return pool, nil
 }
