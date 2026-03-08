@@ -29,6 +29,10 @@ func (m *deleteExpenseWriterMock) Save(ctx context.Context, expense *domain.Expe
 	return nil
 }
 
+func (m *deleteExpenseWriterMock) Update(ctx context.Context, expense *domain.Expense) error {
+	return nil
+}
+
 func (m *deleteExpenseWriterMock) Delete(ctx context.Context, expenseUuid uuid.UUID) error {
 	if m.deleteFn != nil {
 		return m.deleteFn(ctx, expenseUuid)

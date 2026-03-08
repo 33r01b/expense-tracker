@@ -11,6 +11,10 @@ import (
 	"github.com/google/uuid"
 )
 
+func strPtr(v string) *string {
+	return &v
+}
+
 type createExpenseWriterMock struct {
 	saveFn func(ctx context.Context, expense *domain.Expense) error
 }
@@ -19,6 +23,10 @@ func (m *createExpenseWriterMock) Save(ctx context.Context, expense *domain.Expe
 	if m.saveFn != nil {
 		return m.saveFn(ctx, expense)
 	}
+	return nil
+}
+
+func (m *createExpenseWriterMock) Update(ctx context.Context, expense *domain.Expense) error {
 	return nil
 }
 
@@ -56,7 +64,7 @@ func TestCreateExpense_Execute_Success(t *testing.T) {
 		AccountUuid:  accountUuid,
 		Amount:       1599,
 		Name:         " Lunch ",
-		Description:  "Business lunch",
+		Description:  strPtr("Business lunch"),
 		CategoryUuid: &categoryUuid,
 		SpentAt:      time.Now().UTC(),
 	}
@@ -106,8 +114,8 @@ func TestCreateExpense_Execute_Success(t *testing.T) {
 	if expense.Name != "Lunch" {
 		t.Errorf("Name = %q, want %q", expense.Name, "Lunch")
 	}
-	if expense.Description != in.Description {
-		t.Errorf("Description = %q, want %q", expense.Description, in.Description)
+	if expense.Description == nil || in.Description == nil || *expense.Description != *in.Description {
+		t.Errorf("Description = %v, want %v", expense.Description, in.Description)
 	}
 	if expense.AccountUuid != accountUuid {
 		t.Errorf("AccountUuid = %v, want %v", expense.AccountUuid, accountUuid)
@@ -127,7 +135,7 @@ func TestCreateExpense_Execute_RepoError(t *testing.T) {
 		AccountUuid: accountUuid,
 		Amount:      2000,
 		Name:        "Taxi",
-		Description: "Airport",
+		Description: strPtr("Airport"),
 		SpentAt:     time.Now().UTC(),
 	}
 	wantErr := errors.New("save failed")
@@ -161,7 +169,7 @@ func TestCreateExpense_Execute_InvalidInput(t *testing.T) {
 		AccountUuid: accountUuid,
 		Amount:      1000,
 		Name:        " ",
-		Description: "No name",
+		Description: strPtr("No name"),
 		SpentAt:     time.Now().UTC(),
 	}
 
@@ -202,7 +210,7 @@ func TestCreateExpense_Execute_ForbiddenCategory(t *testing.T) {
 		AccountUuid:  accountUuid,
 		Amount:       1000,
 		Name:         "Lunch",
-		Description:  "No category ownership",
+		Description:  strPtr("No category ownership"),
 		CategoryUuid: &categoryUuid,
 		SpentAt:      time.Now().UTC(),
 	}

@@ -19,7 +19,7 @@ type CreateExpenseInput struct {
 	AccountUuid  uuid.UUID
 	Amount       int64 // in cents
 	Name         string
-	Description  string
+	Description  *string
 	CategoryUuid *uuid.UUID
 	SpentAt      time.Time // day
 }

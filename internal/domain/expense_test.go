@@ -9,12 +9,16 @@ import (
 	"github.com/google/uuid"
 )
 
+func strPtr(v string) *string {
+	return &v
+}
+
 func TestNewExpense_Success(t *testing.T) {
 	accountUUID := uuid.New()
 	categoryUUID := uuid.New()
 	spentAt := time.Now().UTC()
 
-	e, err := NewExpense(1500, " Lunch ", "Business lunch", accountUUID, &categoryUUID, spentAt)
+	e, err := NewExpense(1500, " Lunch ", strPtr("Business lunch"), accountUUID, &categoryUUID, spentAt)
 	if err != nil {
 		t.Fatalf("NewExpense() error = %v", err)
 	}
@@ -56,7 +60,7 @@ func TestNewExpense_Invariants(t *testing.T) {
 	for _, tt := range tests {
 		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
-			e, err := NewExpense(100, tt.expenseName, "desc", tt.accountUUID, nil, time.Now().UTC())
+			e, err := NewExpense(100, tt.expenseName, strPtr("desc"), tt.accountUUID, nil, time.Now().UTC())
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("NewExpense() error = %v, want %v", err, tt.wantErr)
 			}

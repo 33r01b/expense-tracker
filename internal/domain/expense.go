@@ -18,7 +18,7 @@ type Expense struct {
 	Uuid         uuid.UUID
 	Amount       int64 // in cents
 	Name         string
-	Description  string
+	Description  *string
 	AccountUuid  uuid.UUID
 	CategoryUuid *uuid.UUID
 	SpentAt      time.Time // day
@@ -29,7 +29,7 @@ type Expense struct {
 func NewExpense(
 	amount int64,
 	name string,
-	description string,
+	description *string,
 	accountUuid uuid.UUID,
 	categoryUuid *uuid.UUID,
 	spentAt time.Time,

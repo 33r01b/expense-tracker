@@ -61,6 +61,7 @@ func NewRouter(
 		r.Use(AuthMiddleware(securityManager))
 
 		r.Post("/", expenseHandler.Create)
+		r.Patch("/{expenseUuid}", expenseHandler.Update)
 		r.Post("/filter", expenseHandler.Filter)
 		r.Get("/{expenseUuid}", expenseHandler.Get)
 		r.Delete("/{expenseUuid}", expenseHandler.Delete)

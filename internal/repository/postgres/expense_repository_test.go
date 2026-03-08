@@ -13,6 +13,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+func strPtr(v string) *string {
+	return &v
+}
+
 func sameUTCDate(a, b time.Time) bool {
 	ay, am, ad := a.UTC().Date()
 	by, bm, bd := b.UTC().Date()
@@ -69,7 +73,7 @@ func TestExpenseRepository_Save(t *testing.T) {
 		Uuid:         uuid.New(),
 		Amount:       1599,
 		Name:         "Lunch",
-		Description:  "Business lunch",
+		Description:  strPtr("Business lunch"),
 		AccountUuid:  account.Uuid,
 		CategoryUuid: &category.Uuid,
 		SpentAt:      spentAt,
@@ -110,8 +114,8 @@ func TestExpenseRepository_Save(t *testing.T) {
 	if saved.Name != expense.Name {
 		t.Errorf("Name = %q, want %q", saved.Name, expense.Name)
 	}
-	if saved.Description != expense.Description {
-		t.Errorf("Description = %q, want %q", saved.Description, expense.Description)
+	if saved.Description == nil || expense.Description == nil || *saved.Description != *expense.Description {
+		t.Errorf("Description = %v, want %v", saved.Description, expense.Description)
 	}
 	if saved.AccountUuid != expense.AccountUuid {
 		t.Errorf("AccountUuid = %v, want %v", saved.AccountUuid, expense.AccountUuid)
@@ -121,6 +125,95 @@ func TestExpenseRepository_Save(t *testing.T) {
 	}
 	if !sameUTCDate(saved.SpentAt, expense.SpentAt) {
 		t.Errorf("SpentAt = %v, want %v", saved.SpentAt, expense.SpentAt)
+	}
+}
+
+func TestExpenseRepository_Update(t *testing.T) {
+	accountRepo, pool := setupTest(t)
+	repo := postgres.NewExpenseRepository(pool)
+	categoryRepo := postgres.NewExpenseCategoryRepository(pool)
+	ctx := context.Background()
+
+	account := createTestAccount(t, accountRepo, pool)
+	oldCategory := createExpenseTestCategory(t, categoryRepo, pool, account.Uuid, "Old-"+uuid.NewString())
+	newCategory := createExpenseTestCategory(t, categoryRepo, pool, account.Uuid, "New-"+uuid.NewString())
+
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	expense := domain.Expense{
+		Uuid:         uuid.New(),
+		Amount:       1599,
+		Name:         "Lunch",
+		Description:  strPtr("Business lunch"),
+		AccountUuid:  account.Uuid,
+		CategoryUuid: &oldCategory.Uuid,
+		SpentAt:      now.Add(-24 * time.Hour),
+		CreatedAt:    now.Add(-48 * time.Hour),
+		UpdatedAt:    now.Add(-48 * time.Hour),
+	}
+	t.Cleanup(func() { cleanupExpense(t, pool, expense.Uuid) })
+
+	if err := repo.Save(ctx, &expense); err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+
+	newSpentAt := now.Add(-2 * time.Hour)
+	newUpdatedAt := now.Add(2 * time.Hour)
+	expense.Amount = 2799
+	expense.Name = "Dinner"
+	expense.Description = strPtr("Team dinner")
+	expense.CategoryUuid = &newCategory.Uuid
+	expense.SpentAt = newSpentAt
+	expense.UpdatedAt = newUpdatedAt
+
+	if err := repo.Update(ctx, &expense); err != nil {
+		t.Fatalf("Update() error = %v", err)
+	}
+
+	var updated domain.Expense
+	err := pool.QueryRow(ctx,
+		"SELECT uuid, amount, name, description, account_uuid, category_uuid, spent_at, created_at, updated_at FROM expense WHERE uuid = $1",
+		expense.Uuid,
+	).Scan(
+		&updated.Uuid,
+		&updated.Amount,
+		&updated.Name,
+		&updated.Description,
+		&updated.AccountUuid,
+		&updated.CategoryUuid,
+		&updated.SpentAt,
+		&updated.CreatedAt,
+		&updated.UpdatedAt,
+	)
+	if err != nil {
+		t.Fatalf("failed to query updated expense: %v", err)
+	}
+
+	if updated.Uuid != expense.Uuid {
+		t.Errorf("Uuid = %v, want %v", updated.Uuid, expense.Uuid)
+	}
+	if updated.Amount != expense.Amount {
+		t.Errorf("Amount = %d, want %d", updated.Amount, expense.Amount)
+	}
+	if updated.Name != expense.Name {
+		t.Errorf("Name = %q, want %q", updated.Name, expense.Name)
+	}
+	if updated.Description == nil || expense.Description == nil || *updated.Description != *expense.Description {
+		t.Errorf("Description = %v, want %v", updated.Description, expense.Description)
+	}
+	if updated.AccountUuid != account.Uuid {
+		t.Errorf("AccountUuid = %v, want %v", updated.AccountUuid, account.Uuid)
+	}
+	if updated.CategoryUuid == nil || *updated.CategoryUuid != newCategory.Uuid {
+		t.Errorf("CategoryUuid = %v, want %v", updated.CategoryUuid, newCategory.Uuid)
+	}
+	if !sameUTCDate(updated.SpentAt, newSpentAt) {
+		t.Errorf("SpentAt = %v, want %v", updated.SpentAt, newSpentAt)
+	}
+	if !updated.CreatedAt.Equal(now.Add(-48 * time.Hour)) {
+		t.Errorf("CreatedAt = %v, want %v", updated.CreatedAt, now.Add(-48*time.Hour))
+	}
+	if !updated.UpdatedAt.Equal(newUpdatedAt) {
+		t.Errorf("UpdatedAt = %v, want %v", updated.UpdatedAt, newUpdatedAt)
 	}
 }
 
@@ -139,7 +232,7 @@ func TestExpenseRepository_GetByUuid(t *testing.T) {
 			Uuid:         uuid.New(),
 			Amount:       2599,
 			Name:         "Taxi",
-			Description:  "Airport ride",
+			Description:  strPtr("Airport ride"),
 			AccountUuid:  account.Uuid,
 			CategoryUuid: &category.Uuid,
 			SpentAt:      now.Add(-48 * time.Hour),
@@ -169,8 +262,8 @@ func TestExpenseRepository_GetByUuid(t *testing.T) {
 		if got.Name != expense.Name {
 			t.Errorf("Name = %q, want %q", got.Name, expense.Name)
 		}
-		if got.Description != expense.Description {
-			t.Errorf("Description = %q, want %q", got.Description, expense.Description)
+		if got.Description == nil || expense.Description == nil || *got.Description != *expense.Description {
+			t.Errorf("Description = %v, want %v", got.Description, expense.Description)
 		}
 		if got.AccountUuid != expense.AccountUuid {
 			t.Errorf("AccountUuid = %v, want %v", got.AccountUuid, expense.AccountUuid)
@@ -218,7 +311,7 @@ func TestExpenseRepository_FindByFilter(t *testing.T) {
 		Uuid:         uuid.New(),
 		Amount:       100,
 		Name:         "Old",
-		Description:  "old A",
+		Description:  strPtr("old A"),
 		AccountUuid:  accountA.Uuid,
 		CategoryUuid: &categoryA1.Uuid,
 		SpentAt:      base.Add(-72 * time.Hour),
@@ -229,7 +322,7 @@ func TestExpenseRepository_FindByFilter(t *testing.T) {
 		Uuid:         uuid.New(),
 		Amount:       200,
 		Name:         "New",
-		Description:  "new A",
+		Description:  strPtr("new A"),
 		AccountUuid:  accountA.Uuid,
 		CategoryUuid: &categoryA2.Uuid,
 		SpentAt:      base.Add(-24 * time.Hour),
@@ -240,7 +333,7 @@ func TestExpenseRepository_FindByFilter(t *testing.T) {
 		Uuid:         uuid.New(),
 		Amount:       300,
 		Name:         "Other account",
-		Description:  "B",
+		Description:  strPtr("B"),
 		AccountUuid:  accountB.Uuid,
 		CategoryUuid: nil,
 		SpentAt:      base.Add(-12 * time.Hour),
@@ -318,7 +411,7 @@ func TestExpenseRepository_FindByFilter(t *testing.T) {
 				Uuid:         uuid.New(),
 				Amount:       int64(100 + i),
 				Name:         "bulk",
-				Description:  "bulk insert",
+				Description:  strPtr("bulk insert"),
 				AccountUuid:  manyAccount.Uuid,
 				CategoryUuid: &categoryMany.Uuid,
 				SpentAt:      base.Add(-time.Duration(i) * time.Minute),
@@ -373,7 +466,7 @@ func TestExpenseRepository_Delete(t *testing.T) {
 			Uuid:         uuid.New(),
 			Amount:       1200,
 			Name:         "to delete",
-			Description:  "test",
+			Description:  strPtr("test"),
 			AccountUuid:  accountA.Uuid,
 			CategoryUuid: &categoryA.Uuid,
 			SpentAt:      now,
@@ -404,7 +497,7 @@ func TestExpenseRepository_Delete(t *testing.T) {
 			Uuid:         uuid.New(),
 			Amount:       999,
 			Name:         "must stay",
-			Description:  "wrong account delete attempt",
+			Description:  strPtr("wrong account delete attempt"),
 			AccountUuid:  accountA.Uuid,
 			CategoryUuid: &categoryA.Uuid,
 			SpentAt:      now,

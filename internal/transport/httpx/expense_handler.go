@@ -17,6 +17,7 @@ import (
 
 type ExpenseHandler struct {
 	create       *usecase.CreateExpense
+	update       *usecase.UpdateExpense
 	delete       *usecase.DeleteExpense
 	getByUuid    *query.GetExpenseByUuid
 	findByFilter *query.FindExpenseByFilter
@@ -25,6 +26,7 @@ type ExpenseHandler struct {
 
 func NewExpenseHandler(
 	create *usecase.CreateExpense,
+	update *usecase.UpdateExpense,
 	delete *usecase.DeleteExpense,
 	getByUuid *query.GetExpenseByUuid,
 	findByFilter *query.FindExpenseByFilter,
@@ -32,6 +34,7 @@ func NewExpenseHandler(
 ) *ExpenseHandler {
 	return &ExpenseHandler{
 		create:       create,
+		update:       update,
 		delete:       delete,
 		getByUuid:    getByUuid,
 		findByFilter: findByFilter,
@@ -95,6 +98,68 @@ func (h *ExpenseHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	WriteSuccess(w, http.StatusCreated, NewExpenseResponse(e))
+}
+
+func (h *ExpenseHandler) Update(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	accountUuid, ok := ParseAccountUuidFromContext(ctx)
+	if !ok {
+		WriteError(w, UnauthorizedError(http.StatusText(http.StatusUnauthorized), nil))
+		return
+	}
+
+	expenseUuid, ok := ParseUuidFromURLParam(w, r, "expenseUuid")
+	if !ok {
+		return
+	}
+
+	var req UpdateExpenseRequest
+	if !DecodeJSON(w, r, &req) {
+		return
+	}
+
+	if req.Name != nil {
+		name := strings.TrimSpace(*req.Name)
+		req.Name = &name
+	}
+
+	if err := h.validator.Struct(req); err != nil {
+		WriteValidationErrors(w, err)
+		return
+	}
+
+	e, err := h.update.Execute(ctx, usecase.UpdateExpenseInput{
+		AccountUuid:  accountUuid,
+		ExpenseUuid:  expenseUuid,
+		Amount:       req.Amount,
+		Name:         req.Name,
+		Description:  req.Description,
+		CategoryUuid: req.CategoryUuid,
+		SpentAt:      req.SpentAt,
+	})
+	if err != nil {
+		var accountNotFoundErr domain.AccountNotFoundError
+		var categoryNotFoundErr domain.ExpenseCategoryNotFoundError
+
+		switch {
+		case errors.As(err, &accountNotFoundErr):
+			WriteError(w, BadRequestError("account not found", nil))
+			return
+		case errors.As(err, &categoryNotFoundErr):
+			WriteError(w, BadRequestError("expense category not found", nil))
+			return
+		case errors.Is(err, security.ErrForbidden):
+			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
+			return
+		default:
+			slog.ErrorContext(ctx, fmt.Sprintf("failed to update expense: %v", err))
+			WriteError(w, InternalError())
+			return
+		}
+	}
+
+	WriteSuccess(w, http.StatusOK, NewExpenseResponse(e))
 }
 
 func (h *ExpenseHandler) Get(w http.ResponseWriter, r *http.Request) {

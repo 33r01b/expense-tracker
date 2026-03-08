@@ -57,6 +57,34 @@ func (r *ExpenseRepository) Save(ctx context.Context, expense *domain.Expense) e
 	return nil
 }
 
+func (r *ExpenseRepository) Update(ctx context.Context, expense *domain.Expense) error {
+	const q = `
+		UPDATE expense
+		SET amount = $1,
+			name = $2,
+			description = $3,
+			category_uuid = $4,
+			spent_at = $5,
+			updated_at = $6
+		WHERE uuid = $7
+	`
+
+	_, err := r.conn.Exec(ctx, q,
+		expense.Amount,
+		expense.Name,
+		expense.Description,
+		expense.CategoryUuid,
+		expense.SpentAt,
+		expense.UpdatedAt,
+		expense.Uuid,
+	)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func (r *ExpenseRepository) GetByUuid(ctx context.Context, expenseUuid uuid.UUID) (*domain.Expense, error) {
 	const q = `
 		SELECT uuid, amount, name, description, account_uuid, category_uuid, spent_at, created_at, updated_at

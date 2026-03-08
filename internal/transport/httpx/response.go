@@ -95,7 +95,7 @@ type ExpenseResponse struct {
 	Uuid         uuid.UUID  `json:"uuid"`
 	Amount       int64      `json:"amount"`
 	Name         string     `json:"name"`
-	Description  string     `json:"description"`
+	Description  *string    `json:"description"`
 	AccountUuid  uuid.UUID  `json:"accountUuid"`
 	CategoryUuid *uuid.UUID `json:"categoryUuid"`
 	SpentAt      time.Time  `json:"spentAt"`

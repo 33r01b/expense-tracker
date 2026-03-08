@@ -31,5 +31,6 @@ type ExpenseReader interface {
 
 type ExpenseWriter interface {
 	Save(ctx context.Context, expense *domain.Expense) error
+	Update(ctx context.Context, expense *domain.Expense) error
 	Delete(ctx context.Context, expenseUuid uuid.UUID) error
 }

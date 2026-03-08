@@ -44,6 +44,7 @@ func newRouterForTest(t *testing.T, handlerTimeout time.Duration, repo *accountR
 	lecaq := query.NewFindExpenseCategoryByAccount(categoryRepo)
 	expenseRepo := &routerExpenseRepoMock{}
 	ce := usecase.NewCreateExpense(expenseRepo, categoryRepo, repo)
+	ue := usecase.NewUpdateExpense(expenseRepo, expenseRepo, categoryRepo, repo)
 	de := usecase.NewDeleteExpense(expenseRepo, expenseRepo)
 	ge := query.NewGetExpenseByUuid(expenseRepo)
 	lfe := query.NewFindExpenseByFilter(expenseRepo)
@@ -63,13 +64,17 @@ func newRouterForTest(t *testing.T, handlerTimeout time.Duration, repo *accountR
 			lecaq,
 			validator,
 		),
-		NewExpenseHandler(ce, de, ge, lfe, validator),
+		NewExpenseHandler(ce, ue, de, ge, lfe, validator),
 	)
 }
 
 type routerExpenseRepoMock struct{}
 
 func (m *routerExpenseRepoMock) Save(ctx context.Context, expense *domain.Expense) error {
+	return nil
+}
+
+func (m *routerExpenseRepoMock) Update(ctx context.Context, expense *domain.Expense) error {
 	return nil
 }
 
@@ -159,5 +164,20 @@ func TestNewRouter_TimeoutMiddleware(t *testing.T) {
 
 	if rec.Code != http.StatusInternalServerError && rec.Code != http.StatusGatewayTimeout {
 		t.Fatalf("status = %d, want one of [%d, %d]", rec.Code, http.StatusInternalServerError, http.StatusGatewayTimeout)
+	}
+}
+
+func TestNewRouter_ExpenseUpdateRouteRegistered(t *testing.T) {
+	var isShuttingDown atomic.Bool
+	r := newRouterForTest(t, 50*time.Millisecond, &accountRepoMock{}, &isShuttingDown)
+
+	req := httptest.NewRequest(http.MethodPatch, "/expense/"+uuid.NewString(), strings.NewReader(`{"name":"Lunch"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+
+	r.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d (route should be matched and protected by auth middleware)", rec.Code, http.StatusUnauthorized)
 	}
 }

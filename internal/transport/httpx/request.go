@@ -1,6 +1,7 @@
 package httpx
 
 import (
+	"33r01b/expense-tracker/internal/types"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,9 +32,17 @@ type UpdateExpenseCategoryRequest struct {
 type CreateExpenseRequest struct {
 	Amount       int64      `json:"amount" validate:"gt=0"`
 	Name         string     `json:"name" validate:"required"`
-	Description  string     `json:"description"`
+	Description  *string    `json:"description" validate:"omitempty"`
 	CategoryUuid *uuid.UUID `json:"category_uuid" validate:"omitempty,uuid"`
 	SpentAt      time.Time  `json:"spent_at" validate:"required"`
+}
+
+type UpdateExpenseRequest struct {
+	Amount       *int64                            `json:"amount" validate:"omitempty,gt=0"`
+	Name         *string                           `json:"name" validate:"omitempty,min=1"`
+	Description  types.OptionalNullable[string]    `json:"description"`
+	CategoryUuid types.OptionalNullable[uuid.UUID] `json:"category_uuid"`
+	SpentAt      *time.Time                        `json:"spent_at" validate:"omitempty"`
 }
 
 type FilterExpenseRequest struct {

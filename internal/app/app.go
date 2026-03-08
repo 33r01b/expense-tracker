@@ -54,6 +54,7 @@ func New(cfg *config.Config) (*App, error) {
 	findExpenseCategoryByAccountQuery := query.NewFindExpenseCategoryByAccount(categoryRepo)
 	expenseRepo := postgres.NewExpenseRepository(pool)
 	createExpenseUseCase := usecase.NewCreateExpense(expenseRepo, categoryRepo, accountRepo)
+	updateExpenseUseCase := usecase.NewUpdateExpense(expenseRepo, expenseRepo, categoryRepo, accountRepo)
 	deleteExpenseUseCase := usecase.NewDeleteExpense(expenseRepo, expenseRepo)
 	getExpenseByUuidQuery := query.NewGetExpenseByUuid(expenseRepo)
 	findExpenseByFilterQuery := query.NewFindExpenseByFilter(expenseRepo)
@@ -81,6 +82,7 @@ func New(cfg *config.Config) (*App, error) {
 		),
 		httpx.NewExpenseHandler(
 			createExpenseUseCase,
+			updateExpenseUseCase,
 			deleteExpenseUseCase,
 			getExpenseByUuidQuery,
 			findExpenseByFilterQuery,
