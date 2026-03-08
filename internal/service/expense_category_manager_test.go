@@ -119,6 +119,36 @@ func TestExpenseCategoryManager_CreateCategory_RepoError(t *testing.T) {
 	}
 }
 
+func TestExpenseCategoryManager_CreateCategory_InvalidInput(t *testing.T) {
+	ctx := context.Background()
+	in := CreateExpenseCategoryInput{
+		Name:        " ",
+		Description: "Taxi and metro",
+		AccountUuid: uuid.New(),
+	}
+
+	saveCalled := false
+	repo := &expenseCategoryRepoMock{
+		saveFn: func(ctx context.Context, category *domain.ExpenseCategory) error {
+			saveCalled = true
+			return nil
+		},
+	}
+
+	cm := NewExpenseCategoryManager(repo)
+
+	category, err := cm.Create(ctx, in)
+	if !errors.Is(err, domain.ErrExpenseCategoryNameRequired) {
+		t.Fatalf("Create() error = %v, want %v", err, domain.ErrExpenseCategoryNameRequired)
+	}
+	if category != nil {
+		t.Fatalf("Create() category = %+v, want nil", category)
+	}
+	if saveCalled {
+		t.Fatal("repo.Save was called for invalid input")
+	}
+}
+
 func TestExpenseCategoryManager_GetByUuid_Success(t *testing.T) {
 	ctx := context.Background()
 	id := uuid.New()

@@ -128,6 +128,37 @@ func TestAccountManager_CreateAccount_RepoError(t *testing.T) {
 	}
 }
 
+func TestAccountManager_CreateAccount_InvalidInput(t *testing.T) {
+	ctx := context.Background()
+	in := CreateAccountInput{
+		FirstName:    "",
+		LastName:     "Doe",
+		Email:        "john.doe@test.com",
+		PasswordHash: "hash",
+	}
+
+	saveCalled := false
+	repo := &accountRepoMock{
+		saveFn: func(ctx context.Context, a domain.Account) error {
+			saveCalled = true
+			return nil
+		},
+	}
+
+	am := NewAccountManager(repo)
+
+	account, err := am.Create(ctx, in)
+	if !errors.Is(err, domain.ErrAccountFirstNameRequired) {
+		t.Fatalf("Create() error = %v, want %v", err, domain.ErrAccountFirstNameRequired)
+	}
+	if account != nil {
+		t.Fatalf("Create() account = %+v, want nil", account)
+	}
+	if saveCalled {
+		t.Fatal("repo.Save was called for invalid input")
+	}
+}
+
 func TestAccountManager_GetByUuid_Success(t *testing.T) {
 	ctx := context.Background()
 	id := uuid.New()

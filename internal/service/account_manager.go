@@ -3,7 +3,6 @@ package service
 import (
 	"33r01b/expense-tracker/internal/domain"
 	"context"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -32,22 +31,17 @@ type CreateAccountInput struct {
 }
 
 func (am *AccountManager) Create(ctx context.Context, in CreateAccountInput) (*domain.Account, error) {
-	a := domain.Account{
-		Uuid:         uuid.UUID{},
-		FirstName:    in.FirstName,
-		LastName:     in.LastName,
-		Email:        in.Email,
-		PasswordHash: in.PasswordHash,
-		CreatedAt:    time.Time{},
-		UpdatedAt:    time.Time{},
-	}
-
-	err := am.repo.Save(ctx, a)
+	a, err := domain.NewAccount(in.FirstName, in.LastName, in.Email, in.PasswordHash)
 	if err != nil {
 		return nil, err
 	}
 
-	return &a, nil
+	err = am.repo.Save(ctx, *a)
+	if err != nil {
+		return nil, err
+	}
+
+	return a, nil
 }
 
 func (am *AccountManager) GetByUuid(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {

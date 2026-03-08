@@ -13,6 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 func newRouterForTest(t *testing.T, handlerTimeout time.Duration, repo *accountRepoMock, isShuttingDown *atomic.Bool) http.Handler {
@@ -31,6 +33,7 @@ func newRouterForTest(t *testing.T, handlerTimeout time.Duration, repo *accountR
 
 	am := service.NewAccountManager(repo)
 	sm := security.NewManager(&cfg.Security)
+	em := service.NewExpenseManager(&routerExpenseRepoMock{})
 
 	return NewRouter(
 		&cfg.Api,
@@ -42,7 +45,26 @@ func newRouterForTest(t *testing.T, handlerTimeout time.Duration, repo *accountR
 			service.NewExpenseCategoryManager(&expenseCategoryRepoMock{}),
 			am,
 		),
+		NewExpenseHandler(em, am),
 	)
+}
+
+type routerExpenseRepoMock struct{}
+
+func (m *routerExpenseRepoMock) Save(ctx context.Context, expense *domain.Expense) error {
+	return nil
+}
+
+func (m *routerExpenseRepoMock) GetByUuid(ctx context.Context, expenseUuid uuid.UUID) (*domain.Expense, error) {
+	return nil, nil
+}
+
+func (m *routerExpenseRepoMock) FindByFilter(ctx context.Context, filter service.ExpenseFilter, page service.Pagination) ([]domain.Expense, error) {
+	return nil, nil
+}
+
+func (m *routerExpenseRepoMock) Delete(ctx context.Context, accountUuid uuid.UUID, expenseUuid uuid.UUID) error {
+	return nil
 }
 
 func TestNewRouter_MonitorHealth(t *testing.T) {
@@ -105,7 +127,7 @@ func TestNewRouter_TimeoutMiddleware(t *testing.T) {
 	var isShuttingDown atomic.Bool
 	r := newRouterForTest(t, timeout, repo, &isShuttingDown)
 
-	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(`{"Email":"john.doe@test.com","Password":"secret"}`))
+	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(`{"email":"john.doe@test.com","password":"secret"}`))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 

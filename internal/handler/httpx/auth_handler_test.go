@@ -64,8 +64,8 @@ func TestAuthHandler_Login(t *testing.T) {
 		handler := newTestAuthHandler(repo)
 
 		req := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(`{
-			"Email":"john.doe@test.com",
-			"Password":"securePassword123!"
+			"email":"john.doe@test.com",
+			"password":"securePassword123!"
 		}`))
 		rec := httptest.NewRecorder()
 
@@ -97,7 +97,7 @@ func TestAuthHandler_Login(t *testing.T) {
 	t.Run("returns 400 for invalid JSON", func(t *testing.T) {
 		handler := newTestAuthHandler(&authAccountRepoMock{})
 
-		req := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(`{"Email":"john.doe@test.com"`))
+		req := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(`{"email":"john.doe@test.com"`))
 		rec := httptest.NewRecorder()
 
 		handler.Login(rec, req)
@@ -123,8 +123,8 @@ func TestAuthHandler_Login(t *testing.T) {
 		handler := newTestAuthHandler(repo)
 
 		req := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(`{
-			"Email":"missing@test.com",
-			"Password":"securePassword123!"
+			"email":"missing@test.com",
+			"password":"securePassword123!"
 		}`))
 		rec := httptest.NewRecorder()
 
@@ -144,8 +144,8 @@ func TestAuthHandler_Login(t *testing.T) {
 		handler := newTestAuthHandler(repo)
 
 		req := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(`{
-			"Email":"john.doe@test.com",
-			"Password":"securePassword123!"
+			"email":"john.doe@test.com",
+			"password":"securePassword123!"
 		}`))
 		rec := httptest.NewRecorder()
 
@@ -174,8 +174,8 @@ func TestAuthHandler_Login(t *testing.T) {
 		handler := newTestAuthHandler(repo)
 
 		req := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(`{
-			"Email":"john.doe@test.com",
-			"Password":"wrong-password"
+			"email":"john.doe@test.com",
+			"password":"wrong-password"
 		}`))
 		rec := httptest.NewRecorder()
 

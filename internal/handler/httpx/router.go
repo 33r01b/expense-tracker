@@ -22,6 +22,7 @@ func NewRouter(
 	authHandler *AuthHandler,
 	accountHandler *AccountHandler,
 	categoryHandler *ExpenseCategoryHandler,
+	expenseHandler *ExpenseHandler,
 ) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
@@ -52,6 +53,16 @@ func NewRouter(
 		r.Post("/", categoryHandler.Create)
 		r.Get("/", categoryHandler.FindByAccount)
 		r.Get("/{categoryUuid}", categoryHandler.Get)
+		r.Delete("/{categoryUuid}", categoryHandler.Delete)
+	})
+
+	r.Route("/expense", func(r chi.Router) {
+		r.Use(AuthMiddleware(securityManager))
+
+		r.Post("/", expenseHandler.Create)
+		r.Post("/filter", expenseHandler.Filter)
+		r.Get("/{expenseUuid}", expenseHandler.Get)
+		r.Delete("/{expenseUuid}", expenseHandler.Delete)
 	})
 
 	return r

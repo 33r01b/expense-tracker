@@ -3,7 +3,6 @@ package service
 import (
 	"33r01b/expense-tracker/internal/domain"
 	"context"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -33,16 +32,12 @@ func (cm *ExpenseCategoryManager) Create(
 	ctx context.Context,
 	in CreateExpenseCategoryInput,
 ) (*domain.ExpenseCategory, error) {
-	c := &domain.ExpenseCategory{
-		Uuid:        uuid.UUID{},
-		Name:        in.Name,
-		Description: in.Description,
-		AccountUuid: in.AccountUuid,
-		CreatedAt:   time.Time{},
-		UpdatedAt:   time.Time{},
+	c, err := domain.NewExpenseCategory(in.Name, in.Description, in.AccountUuid)
+	if err != nil {
+		return nil, err
 	}
 
-	err := cm.categoryRepo.Save(ctx, c)
+	err = cm.categoryRepo.Save(ctx, c)
 	if err != nil {
 		return nil, err
 	}

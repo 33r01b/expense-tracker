@@ -101,7 +101,7 @@ func TestExpenseCategoryHandler_Create(t *testing.T) {
 			&expenseCategoryRepoMock{},
 		)
 
-		req := httptest.NewRequest(http.MethodPost, "/categories", strings.NewReader(`{"Name":"Food"}`))
+		req := httptest.NewRequest(http.MethodPost, "/categories", strings.NewReader(`{"name":"Food"}`))
 		rec := httptest.NewRecorder()
 
 		handler.Create(rec, req)
@@ -117,7 +117,7 @@ func TestExpenseCategoryHandler_Create(t *testing.T) {
 			&expenseCategoryRepoMock{},
 		)
 
-		req := httptest.NewRequest(http.MethodPost, "/categories", strings.NewReader(`{"Name":"Food"`))
+		req := httptest.NewRequest(http.MethodPost, "/categories", strings.NewReader(`{"name":"Food"`))
 		req = requestWithAccountUUID(req, uuid.New())
 		rec := httptest.NewRecorder()
 
@@ -139,7 +139,7 @@ func TestExpenseCategoryHandler_Create(t *testing.T) {
 			&expenseCategoryRepoMock{},
 		)
 
-		req := httptest.NewRequest(http.MethodPost, "/categories", strings.NewReader(`{"Name":"Food","Description":"Meals"}`))
+		req := httptest.NewRequest(http.MethodPost, "/categories", strings.NewReader(`{"name":"Food","description":"Meals"}`))
 		req = requestWithAccountUUID(req, accountUID)
 		rec := httptest.NewRecorder()
 
@@ -170,7 +170,7 @@ func TestExpenseCategoryHandler_Create(t *testing.T) {
 			},
 		)
 
-		req := httptest.NewRequest(http.MethodPost, "/categories", strings.NewReader(`{"Name":"Food","Description":"Meals"}`))
+		req := httptest.NewRequest(http.MethodPost, "/categories", strings.NewReader(`{"name":"Food","description":"Meals"}`))
 		req = requestWithAccountUUID(req, accountUID)
 		rec := httptest.NewRecorder()
 
@@ -190,8 +190,8 @@ func TestExpenseCategoryHandler_Create(t *testing.T) {
 		if envelope.Data.Description != "Meals" {
 			t.Errorf("description = %q, want %q", envelope.Data.Description, "Meals")
 		}
-		if envelope.Data.AccountUuid != accountUID.String() {
-			t.Errorf("account_uuid = %q, want %q", envelope.Data.AccountUuid, accountUID.String())
+		if envelope.Data.AccountUuid != accountUID {
+			t.Errorf("account_uuid = %v, want %v", envelope.Data.AccountUuid, accountUID)
 		}
 		if !envelope.Data.CreatedAt.Equal(now) {
 			t.Errorf("created_at = %v, want %v", envelope.Data.CreatedAt, now)
@@ -327,8 +327,8 @@ func TestExpenseCategoryHandler_Get(t *testing.T) {
 		if envelope.Data.Name != "Transport" {
 			t.Errorf("name = %q, want %q", envelope.Data.Name, "Transport")
 		}
-		if envelope.Data.AccountUuid != accountUID.String() {
-			t.Errorf("account_uuid = %q, want %q", envelope.Data.AccountUuid, accountUID.String())
+		if envelope.Data.AccountUuid != accountUID {
+			t.Errorf("account_uuid = %v, want %v", envelope.Data.AccountUuid, accountUID)
 		}
 	})
 }

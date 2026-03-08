@@ -95,10 +95,10 @@ func TestAccountHandler_Create(t *testing.T) {
 		handler := newTestAccountHandler(repo)
 
 		req := httptest.NewRequest(http.MethodPost, "/account/", strings.NewReader(`{
-			"FirstName":"John",
-			"LastName":"Doe",
-			"Email":"john.doe@test.com",
-			"Password":"securePassword123!"
+			"first_name":"John",
+			"last_name":"Doe",
+			"email":"john.doe@test.com",
+			"password":"securePassword123!"
 		}`))
 		rec := httptest.NewRecorder()
 
@@ -120,8 +120,8 @@ func TestAccountHandler_Create(t *testing.T) {
 			t.Fatal("repo.Save was not called")
 		}
 
-		if resp.Account.Uuid != savedAccount.Uuid.String() {
-			t.Errorf("account.uuid = %q, want %q", resp.Account.Uuid, savedAccount.Uuid.String())
+		if resp.Account.Uuid != savedAccount.Uuid {
+			t.Errorf("account.uuid = %v, want %v", resp.Account.Uuid, savedAccount.Uuid)
 		}
 		if resp.Account.FirstName != "John" {
 			t.Errorf("account.first_name = %q, want %q", resp.Account.FirstName, "John")
@@ -150,7 +150,7 @@ func TestAccountHandler_Create(t *testing.T) {
 		repo := &accountRepoMock{}
 		handler := newTestAccountHandler(repo)
 
-		req := httptest.NewRequest(http.MethodPost, "/account/", strings.NewReader(`{"FirstName":"John"`))
+		req := httptest.NewRequest(http.MethodPost, "/account/", strings.NewReader(`{"first_name":"John"`))
 		rec := httptest.NewRecorder()
 
 		handler.Create(rec, req)
@@ -167,6 +167,78 @@ func TestAccountHandler_Create(t *testing.T) {
 		}
 	})
 
+	t.Run("returns 400 when first name is empty", func(t *testing.T) {
+		saveCalled := false
+		repo := &accountRepoMock{
+			saveFn: func(ctx context.Context, a domain.Account) error {
+				saveCalled = true
+				return nil
+			},
+		}
+		handler := newTestAccountHandler(repo)
+
+		req := httptest.NewRequest(http.MethodPost, "/account/", strings.NewReader(`{
+			"first_name":"  ",
+			"last_name":"Doe",
+			"email":"john.doe@test.com",
+			"password":"securePassword123!"
+		}`))
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+		if saveCalled {
+			t.Fatal("repo.Save should not be called for invalid request")
+		}
+
+		var errResp ErrorResponse
+		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+			t.Fatalf("failed to decode error response JSON: %v", err)
+		}
+		if errResp.Error.Message != "first_name is required" {
+			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "first_name is required")
+		}
+	})
+
+	t.Run("returns 400 when email is invalid", func(t *testing.T) {
+		saveCalled := false
+		repo := &accountRepoMock{
+			saveFn: func(ctx context.Context, a domain.Account) error {
+				saveCalled = true
+				return nil
+			},
+		}
+		handler := newTestAccountHandler(repo)
+
+		req := httptest.NewRequest(http.MethodPost, "/account/", strings.NewReader(`{
+			"first_name":"John",
+			"last_name":"Doe",
+			"email":"john.doe.test.com",
+			"password":"securePassword123!"
+		}`))
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+		if saveCalled {
+			t.Fatal("repo.Save should not be called for invalid request")
+		}
+
+		var errResp ErrorResponse
+		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+			t.Fatalf("failed to decode error response JSON: %v", err)
+		}
+		if errResp.Error.Message != "email is invalid" {
+			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "email is invalid")
+		}
+	})
+
 	t.Run("returns 500 when account manager fails", func(t *testing.T) {
 		repo := &accountRepoMock{
 			saveFn: func(ctx context.Context, a domain.Account) error {
@@ -176,10 +248,10 @@ func TestAccountHandler_Create(t *testing.T) {
 		handler := newTestAccountHandler(repo)
 
 		req := httptest.NewRequest(http.MethodPost, "/account/", strings.NewReader(`{
-			"FirstName":"John",
-			"LastName":"Doe",
-			"Email":"john.doe@test.com",
-			"Password":"securePassword123!"
+			"first_name":"John",
+			"last_name":"Doe",
+			"email":"john.doe@test.com",
+			"password":"securePassword123!"
 		}`))
 		rec := httptest.NewRecorder()
 
@@ -312,8 +384,8 @@ func TestAccountHandler_Get(t *testing.T) {
 		}
 		resp := envelope.Data
 
-		if resp.Uuid != uid.String() {
-			t.Errorf("uuid = %q, want %q", resp.Uuid, uid.String())
+		if resp.Uuid != uid {
+			t.Errorf("uuid = %v, want %v", resp.Uuid, uid)
 		}
 		if resp.FirstName != "John" {
 			t.Errorf("first_name = %q, want %q", resp.FirstName, "John")

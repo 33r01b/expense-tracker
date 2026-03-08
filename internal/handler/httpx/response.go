@@ -4,6 +4,8 @@ import (
 	"33r01b/expense-tracker/internal/domain"
 	"33r01b/expense-tracker/internal/security/auth"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type DataResponse[T any] struct {
@@ -26,7 +28,7 @@ type CreateAccountResponse struct {
 }
 
 type AccountResponse struct {
-	Uuid      string    `json:"uuid"`
+	Uuid      uuid.UUID `json:"uuid"`
 	FirstName string    `json:"first_name"`
 	LastName  string    `json:"last_name"`
 	Email     string    `json:"email"`
@@ -36,7 +38,7 @@ type AccountResponse struct {
 
 func NewAccountResponse(a *domain.Account) AccountResponse {
 	return AccountResponse{
-		Uuid:      a.Uuid.String(),
+		Uuid:      a.Uuid,
 		FirstName: a.FirstName,
 		LastName:  a.LastName,
 		Email:     a.Email,
@@ -60,18 +62,20 @@ func NewAuthTokenResponse(t *auth.Token) AuthTokenResponse {
 }
 
 type ExpenseCategoryResponse struct {
+	Uuid        uuid.UUID `json:"uuid"`
 	Name        string    `json:"name"`
 	Description string    `json:"description"`
-	AccountUuid string    `json:"account_uuid"`
+	AccountUuid uuid.UUID `json:"account_uuid"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 func NewExpenseCategoryResponse(c *domain.ExpenseCategory) ExpenseCategoryResponse {
 	return ExpenseCategoryResponse{
+		Uuid:        c.Uuid,
 		Name:        c.Name,
 		Description: c.Description,
-		AccountUuid: c.AccountUuid.String(),
+		AccountUuid: c.AccountUuid,
 		CreatedAt:   c.CreatedAt,
 		UpdatedAt:   c.UpdatedAt,
 	}
@@ -82,6 +86,42 @@ func NewExpenseCategoryResponseList(cs []domain.ExpenseCategory) []ExpenseCatego
 
 	for _, c := range cs {
 		list = append(list, NewExpenseCategoryResponse(&c))
+	}
+
+	return list
+}
+
+type ExpenseResponse struct {
+	Uuid         uuid.UUID  `json:"uuid"`
+	Amount       int64      `json:"amount"`
+	Name         string     `json:"name"`
+	Description  string     `json:"description"`
+	AccountUuid  uuid.UUID  `json:"accountUuid"`
+	CategoryUuid *uuid.UUID `json:"categoryUuid"`
+	SpentAt      time.Time  `json:"spentAt"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	UpdatedAt    time.Time  `json:"updatedAt"`
+}
+
+func NewExpenseResponse(e *domain.Expense) ExpenseResponse {
+	return ExpenseResponse{
+		Uuid:         e.Uuid,
+		Amount:       e.Amount,
+		Name:         e.Name,
+		Description:  e.Description,
+		AccountUuid:  e.AccountUuid,
+		CategoryUuid: e.CategoryUuid,
+		SpentAt:      e.SpentAt,
+		CreatedAt:    e.CreatedAt,
+		UpdatedAt:    e.UpdatedAt,
+	}
+}
+
+func NewExpenseResponseList(es []domain.Expense) []ExpenseResponse {
+	list := make([]ExpenseResponse, 0, len(es))
+
+	for _, e := range es {
+		list = append(list, NewExpenseResponse(&e))
 	}
 
 	return list

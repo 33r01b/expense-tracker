@@ -45,6 +45,8 @@ func New(cfg *config.Config) (*App, error) {
 	accountManager := service.NewAccountManager(accountRepo)
 	categoryRepo := postgres.NewExpenseCategoryRepository(pool)
 	categoryManager := service.NewExpenseCategoryManager(categoryRepo)
+	expenseRepo := postgres.NewExpenseRepository(pool)
+	expenseManager := service.NewExpenseManager(expenseRepo)
 
 	a := &App{
 		cfg:              cfg,
@@ -59,6 +61,7 @@ func New(cfg *config.Config) (*App, error) {
 		httpx.NewAuthHandler(accountManager, securityManager),
 		httpx.NewAccountHandler(accountManager, securityManager),
 		httpx.NewExpenseCategoryHandler(categoryManager, accountManager),
+		httpx.NewExpenseHandler(expenseManager, accountManager),
 	)
 
 	a.server = httpserver.New(ongoingCtx, &cfg.Api, r)

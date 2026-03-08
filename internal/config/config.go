@@ -18,7 +18,6 @@ type Config struct {
 
 type AppConfig struct {
 	Env string `env:"APP_ENV" env-default:"dev"` // dev|prod|test
-	TZ  string `env:"APP_TZ" env-default:"UTC"`
 
 	// Shutdown
 	ShutdownPeriod      time.Duration `env:"API_SHUTDOWN_PERIOD" env-default:"15s"`

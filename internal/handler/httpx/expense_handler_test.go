@@ -1,0 +1,671 @@
+package httpx
+
+import (
+	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security/auth"
+	"33r01b/expense-tracker/internal/service"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+)
+
+type expenseHandlerAccountRepoMock struct {
+	getByUuidFn func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error)
+}
+
+func (m *expenseHandlerAccountRepoMock) Save(ctx context.Context, a domain.Account) error {
+	return nil
+}
+
+func (m *expenseHandlerAccountRepoMock) GetByUuid(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+	if m.getByUuidFn != nil {
+		return m.getByUuidFn(ctx, accountUuid)
+	}
+	return nil, nil
+}
+
+func (m *expenseHandlerAccountRepoMock) GetByEmail(ctx context.Context, email string) (*domain.Account, error) {
+	return nil, nil
+}
+
+type expenseHandlerExpenseRepoMock struct {
+	saveFn         func(ctx context.Context, expense *domain.Expense) error
+	getByUuidFn    func(ctx context.Context, expenseUuid uuid.UUID) (*domain.Expense, error)
+	findByFilterFn func(ctx context.Context, filter service.ExpenseFilter, page service.Pagination) ([]domain.Expense, error)
+	deleteFn       func(ctx context.Context, accountUuid uuid.UUID, expenseUuid uuid.UUID) error
+}
+
+func (m *expenseHandlerExpenseRepoMock) Save(ctx context.Context, expense *domain.Expense) error {
+	if m.saveFn != nil {
+		return m.saveFn(ctx, expense)
+	}
+	return nil
+}
+
+func (m *expenseHandlerExpenseRepoMock) GetByUuid(ctx context.Context, expenseUuid uuid.UUID) (*domain.Expense, error) {
+	if m.getByUuidFn != nil {
+		return m.getByUuidFn(ctx, expenseUuid)
+	}
+	return nil, nil
+}
+
+func (m *expenseHandlerExpenseRepoMock) FindByFilter(ctx context.Context, filter service.ExpenseFilter, page service.Pagination) ([]domain.Expense, error) {
+	if m.findByFilterFn != nil {
+		return m.findByFilterFn(ctx, filter, page)
+	}
+	return nil, nil
+}
+
+func (m *expenseHandlerExpenseRepoMock) Delete(ctx context.Context, accountUuid uuid.UUID, expenseUuid uuid.UUID) error {
+	if m.deleteFn != nil {
+		return m.deleteFn(ctx, accountUuid, expenseUuid)
+	}
+	return nil
+}
+
+func newExpenseHandlerForTest(
+	accountRepo *expenseHandlerAccountRepoMock,
+	expenseRepo *expenseHandlerExpenseRepoMock,
+) *ExpenseHandler {
+	return NewExpenseHandler(
+		service.NewExpenseManager(expenseRepo),
+		service.NewAccountManager(accountRepo),
+	)
+}
+
+func requestWithExpenseAccountUUID(req *http.Request, uid uuid.UUID) *http.Request {
+	ctx := context.WithValue(req.Context(), auth.AccountUuidContextKey, uid)
+	return req.WithContext(ctx)
+}
+
+func requestWithExpenseURLParam(req *http.Request, key, value string) *http.Request {
+	routeCtx := chi.NewRouteContext()
+	routeCtx.URLParams.Add(key, value)
+	ctx := context.WithValue(req.Context(), chi.RouteCtxKey, routeCtx)
+	return req.WithContext(ctx)
+}
+
+func TestExpenseHandler_Create(t *testing.T) {
+	t.Run("returns 401 when account uuid missing in context", func(t *testing.T) {
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/expense", strings.NewReader(`{"name":"Lunch"}`))
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+	})
+
+	t.Run("returns 400 for invalid json", func(t *testing.T) {
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/expense", strings.NewReader(`{"name":"Lunch"`))
+		req = requestWithExpenseAccountUUID(req, uuid.New())
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+	})
+
+	t.Run("returns 404 when account not found", func(t *testing.T) {
+		accountUID := uuid.New()
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{
+				getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+					return nil, domain.NewAccountNotFoundErrorByUuid(accountUuid)
+				},
+			},
+			&expenseHandlerExpenseRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/expense", strings.NewReader(`{
+			"amount":1500,
+			"name":"Lunch",
+			"description":"Business lunch",
+			"spent_at":"2026-03-01T12:00:00Z"
+		}`))
+		req = requestWithExpenseAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+		}
+	})
+
+	t.Run("returns 500 when expense manager returns error", func(t *testing.T) {
+		accountUID := uuid.New()
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{
+				getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+					return &domain.Account{Uuid: accountUID}, nil
+				},
+			},
+			&expenseHandlerExpenseRepoMock{
+				saveFn: func(ctx context.Context, expense *domain.Expense) error {
+					return errors.New("db error")
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/expense", strings.NewReader(`{
+			"amount":1500,
+			"name":"Lunch",
+			"description":"Business lunch",
+			"spent_at":"2026-03-01T12:00:00Z"
+		}`))
+		req = requestWithExpenseAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+		}
+	})
+
+	t.Run("returns 201 and expense response", func(t *testing.T) {
+		accountUID := uuid.New()
+		categoryUID := uuid.New()
+		spentAt := time.Date(2026, time.March, 1, 12, 0, 0, 0, time.UTC)
+
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{
+				getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+					return &domain.Account{Uuid: accountUID}, nil
+				},
+			},
+			&expenseHandlerExpenseRepoMock{
+				saveFn: func(ctx context.Context, expense *domain.Expense) error {
+					return nil
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/expense", strings.NewReader(`{
+			"amount":1500,
+			"name":" Lunch ",
+			"description":"Business lunch",
+			"category_uuid":"`+categoryUID.String()+`",
+			"spent_at":"2026-03-01T12:00:00Z"
+		}`))
+		req = requestWithExpenseAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
+		}
+
+		var envelope DataResponse[ExpenseResponse]
+		if err := json.NewDecoder(rec.Body).Decode(&envelope); err != nil {
+			t.Fatalf("failed to decode response JSON: %v", err)
+		}
+		if envelope.Data.AccountUuid != accountUID {
+			t.Errorf("account_uuid = %v, want %v", envelope.Data.AccountUuid, accountUID)
+		}
+		if envelope.Data.Amount != 1500 {
+			t.Errorf("amount = %d, want %d", envelope.Data.Amount, 1500)
+		}
+		if envelope.Data.Name != "Lunch" {
+			t.Errorf("name = %q, want %q", envelope.Data.Name, "Lunch")
+		}
+		if envelope.Data.CategoryUuid == nil || *envelope.Data.CategoryUuid != categoryUID {
+			t.Errorf("category_uuid = %v, want %v", envelope.Data.CategoryUuid, categoryUID)
+		}
+		if !envelope.Data.SpentAt.Equal(spentAt) {
+			t.Errorf("spent_at = %v, want %v", envelope.Data.SpentAt, spentAt)
+		}
+	})
+}
+
+func TestExpenseHandler_Get(t *testing.T) {
+	t.Run("returns 401 when account uuid missing in context", func(t *testing.T) {
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodGet, "/expense/"+uuid.NewString(), nil)
+		req = requestWithExpenseURLParam(req, "expenseUuid", uuid.NewString())
+		rec := httptest.NewRecorder()
+
+		handler.Get(rec, req)
+
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+	})
+
+	t.Run("returns 400 for invalid expense uuid", func(t *testing.T) {
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodGet, "/expense/not-a-uuid", nil)
+		req = requestWithExpenseURLParam(req, "expenseUuid", "not-a-uuid")
+		req = requestWithExpenseAccountUUID(req, uuid.New())
+		rec := httptest.NewRecorder()
+
+		handler.Get(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+	})
+
+	t.Run("returns 404 when expense not found", func(t *testing.T) {
+		accountUID := uuid.New()
+		expenseUID := uuid.New()
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{
+				getByUuidFn: func(ctx context.Context, expenseUuid uuid.UUID) (*domain.Expense, error) {
+					return nil, domain.NewExpenseNotFoundErrorByUuid(expenseUuid)
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodGet, "/expense/"+expenseUID.String(), nil)
+		req = requestWithExpenseURLParam(req, "expenseUuid", expenseUID.String())
+		req = requestWithExpenseAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Get(rec, req)
+
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+		}
+	})
+
+	t.Run("returns 403 when expense belongs to another account", func(t *testing.T) {
+		accountUID := uuid.New()
+		otherUID := uuid.New()
+		expenseUID := uuid.New()
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{
+				getByUuidFn: func(ctx context.Context, expenseUuid uuid.UUID) (*domain.Expense, error) {
+					return &domain.Expense{
+						Uuid:        expenseUID,
+						AccountUuid: otherUID,
+					}, nil
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodGet, "/expense/"+expenseUID.String(), nil)
+		req = requestWithExpenseURLParam(req, "expenseUuid", expenseUID.String())
+		req = requestWithExpenseAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Get(rec, req)
+
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+		}
+	})
+
+	t.Run("returns 201 and expense response", func(t *testing.T) {
+		accountUID := uuid.New()
+		expenseUID := uuid.New()
+		now := time.Date(2026, time.March, 1, 15, 0, 0, 0, time.UTC)
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{
+				getByUuidFn: func(ctx context.Context, expenseUuid uuid.UUID) (*domain.Expense, error) {
+					return &domain.Expense{
+						Uuid:        expenseUID,
+						Amount:      999,
+						Name:        "Coffee",
+						Description: "Team sync",
+						AccountUuid: accountUID,
+						SpentAt:     now,
+						CreatedAt:   now,
+						UpdatedAt:   now,
+					}, nil
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodGet, "/expense/"+expenseUID.String(), nil)
+		req = requestWithExpenseURLParam(req, "expenseUuid", expenseUID.String())
+		req = requestWithExpenseAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Get(rec, req)
+
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
+		}
+
+		var envelope DataResponse[ExpenseResponse]
+		if err := json.NewDecoder(rec.Body).Decode(&envelope); err != nil {
+			t.Fatalf("failed to decode response JSON: %v", err)
+		}
+		if envelope.Data.Uuid != expenseUID {
+			t.Errorf("uuid = %v, want %v", envelope.Data.Uuid, expenseUID)
+		}
+		if envelope.Data.AccountUuid != accountUID {
+			t.Errorf("account_uuid = %v, want %v", envelope.Data.AccountUuid, accountUID)
+		}
+	})
+}
+
+func TestExpenseHandler_Find(t *testing.T) {
+	t.Run("returns 401 when account uuid missing in context", func(t *testing.T) {
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/expense/find", strings.NewReader(`{}`))
+		rec := httptest.NewRecorder()
+
+		handler.Filter(rec, req)
+
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+	})
+
+	t.Run("returns 400 for invalid json", func(t *testing.T) {
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/expense/find", strings.NewReader(`{"limit":10`))
+		req = requestWithExpenseAccountUUID(req, uuid.New())
+		rec := httptest.NewRecorder()
+
+		handler.Filter(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+	})
+
+	t.Run("returns 500 when expense manager returns error", func(t *testing.T) {
+		accountUID := uuid.New()
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{
+				findByFilterFn: func(ctx context.Context, filter service.ExpenseFilter, page service.Pagination) ([]domain.Expense, error) {
+					return nil, errors.New("db error")
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/expense/find", strings.NewReader(`{"limit":10,"offset":0}`))
+		req = requestWithExpenseAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Filter(rec, req)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+		}
+	})
+
+	t.Run("returns 201 and expense list", func(t *testing.T) {
+		accountUID := uuid.New()
+		categoryUID := uuid.New()
+		from := time.Date(2026, time.March, 1, 0, 0, 0, 0, time.UTC)
+		to := time.Date(2026, time.March, 31, 23, 59, 59, 0, time.UTC)
+		now := time.Date(2026, time.March, 5, 10, 0, 0, 0, time.UTC)
+
+		var gotFilter service.ExpenseFilter
+		var gotPage service.Pagination
+
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{
+				findByFilterFn: func(ctx context.Context, filter service.ExpenseFilter, page service.Pagination) ([]domain.Expense, error) {
+					gotFilter = filter
+					gotPage = page
+					return []domain.Expense{
+						{
+							Uuid:         uuid.New(),
+							Amount:       4000,
+							Name:         "Groceries",
+							AccountUuid:  accountUID,
+							CategoryUuid: &categoryUID,
+							SpentAt:      now,
+							CreatedAt:    now,
+							UpdatedAt:    now,
+						},
+					}, nil
+				},
+			},
+		)
+
+		reqBody, err := json.Marshal(FilterExpenseRequest{
+			CategoryUuid: &categoryUID,
+			From:         &from,
+			To:           &to,
+			Limit:        25,
+			Offset:       5,
+		})
+		if err != nil {
+			t.Fatalf("json.Marshal() error = %v", err)
+		}
+
+		req := httptest.NewRequest(http.MethodPost, "/expense/find", strings.NewReader(string(reqBody)))
+		req = requestWithExpenseAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Filter(rec, req)
+
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
+		}
+
+		if gotFilter.AccountUuid != accountUID {
+			t.Errorf("filter.AccountUuid = %v, want %v", gotFilter.AccountUuid, accountUID)
+		}
+		if gotFilter.CategoryUuid == nil || *gotFilter.CategoryUuid != categoryUID {
+			t.Errorf("filter.CategoryUuid = %v, want %v", gotFilter.CategoryUuid, categoryUID)
+		}
+		if gotFilter.From == nil || !gotFilter.From.Equal(from) {
+			t.Errorf("filter.From = %v, want %v", gotFilter.From, from)
+		}
+		if gotFilter.To == nil || !gotFilter.To.Equal(to) {
+			t.Errorf("filter.To = %v, want %v", gotFilter.To, to)
+		}
+		if gotPage != (service.Pagination{Limit: 25, Offset: 5}) {
+			t.Errorf("page = %+v, want %+v", gotPage, service.Pagination{Limit: 25, Offset: 5})
+		}
+
+		var envelope DataResponse[[]ExpenseResponse]
+		if err := json.NewDecoder(rec.Body).Decode(&envelope); err != nil {
+			t.Fatalf("failed to decode response JSON: %v", err)
+		}
+		if len(envelope.Data) != 1 {
+			t.Fatalf("len(data) = %d, want 1", len(envelope.Data))
+		}
+		if envelope.Data[0].AccountUuid != accountUID {
+			t.Errorf("data[0].account_uuid = %v, want %v", envelope.Data[0].AccountUuid, accountUID)
+		}
+	})
+}
+
+func TestExpenseHandler_Delete(t *testing.T) {
+	t.Run("returns 401 when account uuid missing in context", func(t *testing.T) {
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodDelete, "/expense/"+uuid.NewString(), nil)
+		req = requestWithExpenseURLParam(req, "expenseUuid", uuid.NewString())
+		rec := httptest.NewRecorder()
+
+		handler.Delete(rec, req)
+
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+	})
+
+	t.Run("returns 400 for invalid expense uuid", func(t *testing.T) {
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodDelete, "/expense/not-a-uuid", nil)
+		req = requestWithExpenseURLParam(req, "expenseUuid", "not-a-uuid")
+		req = requestWithExpenseAccountUUID(req, uuid.New())
+		rec := httptest.NewRecorder()
+
+		handler.Delete(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+	})
+
+	t.Run("returns 404 when expense not found", func(t *testing.T) {
+		accountUID := uuid.New()
+		expenseUID := uuid.New()
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{
+				getByUuidFn: func(ctx context.Context, expenseUuid uuid.UUID) (*domain.Expense, error) {
+					return nil, domain.NewExpenseNotFoundErrorByUuid(expenseUuid)
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodDelete, "/expense/"+expenseUID.String(), nil)
+		req = requestWithExpenseURLParam(req, "expenseUuid", expenseUID.String())
+		req = requestWithExpenseAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Delete(rec, req)
+
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+		}
+	})
+
+	t.Run("returns 403 when expense belongs to another account", func(t *testing.T) {
+		accountUID := uuid.New()
+		otherUID := uuid.New()
+		expenseUID := uuid.New()
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{
+				getByUuidFn: func(ctx context.Context, expenseUuid uuid.UUID) (*domain.Expense, error) {
+					return &domain.Expense{
+						Uuid:        expenseUID,
+						AccountUuid: otherUID,
+					}, nil
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodDelete, "/expense/"+expenseUID.String(), nil)
+		req = requestWithExpenseURLParam(req, "expenseUuid", expenseUID.String())
+		req = requestWithExpenseAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Delete(rec, req)
+
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+		}
+	})
+
+	t.Run("returns 500 when expense delete fails", func(t *testing.T) {
+		accountUID := uuid.New()
+		expenseUID := uuid.New()
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{
+				getByUuidFn: func(ctx context.Context, expenseUuid uuid.UUID) (*domain.Expense, error) {
+					return &domain.Expense{
+						Uuid:        expenseUID,
+						AccountUuid: accountUID,
+					}, nil
+				},
+				deleteFn: func(ctx context.Context, accountUuid uuid.UUID, expenseUuid uuid.UUID) error {
+					return errors.New("db error")
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodDelete, "/expense/"+expenseUID.String(), nil)
+		req = requestWithExpenseURLParam(req, "expenseUuid", expenseUID.String())
+		req = requestWithExpenseAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Delete(rec, req)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+		}
+	})
+
+	t.Run("returns 200 when expense deleted", func(t *testing.T) {
+		accountUID := uuid.New()
+		expenseUID := uuid.New()
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{
+				getByUuidFn: func(ctx context.Context, expenseUuid uuid.UUID) (*domain.Expense, error) {
+					return &domain.Expense{
+						Uuid:        expenseUID,
+						AccountUuid: accountUID,
+					}, nil
+				},
+				deleteFn: func(ctx context.Context, accountUuid uuid.UUID, expenseUuid uuid.UUID) error {
+					return nil
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodDelete, "/expense/"+expenseUID.String(), nil)
+		req = requestWithExpenseURLParam(req, "expenseUuid", expenseUID.String())
+		req = requestWithExpenseAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Delete(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+
+		var envelope DataResponse[string]
+		if err := json.NewDecoder(rec.Body).Decode(&envelope); err != nil {
+			t.Fatalf("failed to decode response JSON: %v", err)
+		}
+		if envelope.Data != "OK" {
+			t.Errorf("data = %q, want %q", envelope.Data, "OK")
+		}
+	})
+}

@@ -93,7 +93,7 @@ func (eh *ExpenseCategoryHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if c.AccountUuid.String() != currentAccountUuid.String() {
+	if c.AccountUuid != currentAccountUuid {
 		WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 		return
 	}
@@ -147,7 +147,7 @@ func (eh *ExpenseCategoryHandler) Delete(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if c.AccountUuid.String() != currentAccountUuid.String() {
+	if c.AccountUuid != currentAccountUuid {
 		WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 		return
 	}
@@ -156,6 +156,7 @@ func (eh *ExpenseCategoryHandler) Delete(w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		slog.ErrorContext(ctx, fmt.Sprintf("failed to delete expense category: %v", err))
 		WriteError(w, InternalError())
+		return
 	}
 
 	WriteSuccess(w, http.StatusOK, "OK")
