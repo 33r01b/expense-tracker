@@ -31,10 +31,10 @@ func newRouterForTest(t *testing.T, handlerTimeout time.Duration, repo *accountR
 		},
 	}
 
-	am := service.NewAccountManager(repo)
 	sm := security.NewManager(&cfg.Security)
-	cm := service.NewExpenseCategoryManager(&expenseCategoryRepoMock{})
-	em := service.NewExpenseManager(&routerExpenseRepoMock{})
+	am := service.NewAccountManager(repo, sm)
+	cm := service.NewExpenseCategoryManager(&expenseCategoryRepoMock{}, repo)
+	em := service.NewExpenseManager(&routerExpenseRepoMock{}, &expenseCategoryRepoMock{}, repo)
 	validator := NewValidator()
 
 	return NewRouter(
@@ -45,7 +45,6 @@ func newRouterForTest(t *testing.T, handlerTimeout time.Duration, repo *accountR
 		NewAccountHandler(am, sm, validator),
 		NewExpenseCategoryHandler(
 			cm,
-			am,
 			validator,
 		),
 		NewExpenseHandler(em, am, cm, validator),
@@ -66,7 +65,7 @@ func (m *routerExpenseRepoMock) FindByFilter(ctx context.Context, filter service
 	return nil, nil
 }
 
-func (m *routerExpenseRepoMock) Delete(ctx context.Context, accountUuid uuid.UUID, expenseUuid uuid.UUID) error {
+func (m *routerExpenseRepoMock) Delete(ctx context.Context, expenseUuid uuid.UUID) error {
 	return nil
 }
 

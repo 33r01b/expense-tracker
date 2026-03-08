@@ -37,7 +37,7 @@ func NewExpenseHandler(
 func (eh *ExpenseHandler) Create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	currentAccountUuid, ok := ParseAccountUuidFromContext(ctx)
+	accountUuid, ok := ParseAccountUuidFromContext(ctx)
 	if !ok {
 		WriteError(w, UnauthorizedError(http.StatusText(http.StatusUnauthorized), nil))
 		return
@@ -60,52 +60,32 @@ func (eh *ExpenseHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.CategoryUuid != nil {
-		c, err := eh.categoryManager.GetByUuid(ctx, *req.CategoryUuid)
-		if err != nil {
-			var notFoundErr domain.ExpenseCategoryNotFoundError
-			if errors.As(err, &notFoundErr) {
-				WriteError(w, BadRequestError("expense category not found", nil))
-				return
-			}
-
-			slog.ErrorContext(ctx, fmt.Sprintf("failed to get expense category: %v", err))
-			WriteError(w, InternalError())
-			return
-		}
-
-		if c.AccountUuid != currentAccountUuid {
-			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
-			return
-		}
-	}
-
-	a, err := eh.accountManager.GetByUuid(ctx, currentAccountUuid)
-	if err != nil {
-		var notFoundErr domain.AccountNotFoundError
-		if errors.As(err, &notFoundErr) {
-			slog.ErrorContext(ctx, fmt.Sprintf("failed to get account for create expense: %v", err))
-			WriteError(w, NotFoundError("account not found"))
-			return
-		}
-
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to get account for creating expense: %v", err))
-		WriteError(w, InternalError())
-		return
-	}
-
-	e, err := eh.expenseManager.Create(ctx, service.CreateExpenseInput{
+	e, err := eh.expenseManager.Create(ctx, accountUuid, service.CreateExpenseInput{
 		Amount:       req.Amount,
 		Name:         req.Name,
 		Description:  req.Description,
-		AccountUuid:  a.Uuid,
 		CategoryUuid: req.CategoryUuid,
 		SpentAt:      req.SpentAt,
 	})
 	if err != nil {
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to create expense: %v", err))
-		WriteError(w, InternalError())
-		return
+		var accountNotFoundErr domain.AccountNotFoundError
+		var categoryNotFoundErr domain.ExpenseCategoryNotFoundError
+
+		switch {
+		case errors.As(err, &accountNotFoundErr):
+			WriteError(w, BadRequestError("account not found", nil))
+			return
+		case errors.As(err, &categoryNotFoundErr):
+			WriteError(w, BadRequestError("expense category not found", nil))
+			return
+		case errors.Is(err, domain.ErrForbidden):
+			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
+			return
+		default:
+			slog.ErrorContext(ctx, fmt.Sprintf("failed to create expense: %v", err))
+			WriteError(w, InternalError())
+			return
+		}
 	}
 
 	WriteSuccess(w, http.StatusCreated, NewExpenseResponse(e))
@@ -114,33 +94,32 @@ func (eh *ExpenseHandler) Create(w http.ResponseWriter, r *http.Request) {
 func (eh *ExpenseHandler) Get(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	currentAccountUuid, ok := ParseAccountUuidFromContext(ctx)
+	accountUuid, ok := ParseAccountUuidFromContext(ctx)
 	if !ok {
 		WriteError(w, UnauthorizedError(http.StatusText(http.StatusUnauthorized), nil))
 		return
 	}
 
-	expenseUuid, ok := ParseUUIDFromURLParam(w, r, "expenseUuid")
+	expenseUuid, ok := ParseUuidFromURLParam(w, r, "expenseUuid")
 	if !ok {
 		return
 	}
 
-	e, err := eh.expenseManager.GetByUuid(ctx, expenseUuid)
+	e, err := eh.expenseManager.GetByUuid(ctx, accountUuid, expenseUuid)
 	if err != nil {
 		var notFoundErr domain.ExpenseNotFoundError
-		if errors.As(err, &notFoundErr) {
+		switch {
+		case errors.As(err, &notFoundErr):
 			WriteError(w, NotFoundError("expense not found"))
 			return
+		case errors.Is(err, domain.ErrForbidden):
+			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
+			return
+		default:
+			slog.ErrorContext(ctx, fmt.Sprintf("failed to get expense: %v", err))
+			WriteError(w, InternalError())
+			return
 		}
-
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to get expense: %v", err))
-		WriteError(w, InternalError())
-		return
-	}
-
-	if e.AccountUuid != currentAccountUuid {
-		WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
-		return
 	}
 
 	WriteSuccess(w, http.StatusCreated, NewExpenseResponse(e))
@@ -196,34 +175,26 @@ func (eh *ExpenseHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	expenseUuid, ok := ParseUUIDFromURLParam(w, r, "expenseUuid")
+	expenseUuid, ok := ParseUuidFromURLParam(w, r, "expenseUuid")
 	if !ok {
 		return
 	}
 
-	e, err := eh.expenseManager.GetByUuid(ctx, expenseUuid)
+	err := eh.expenseManager.Delete(ctx, currentAccountUuid, expenseUuid)
 	if err != nil {
 		var notFoundErr domain.ExpenseNotFoundError
-		if errors.As(err, &notFoundErr) {
+		switch {
+		case errors.As(err, &notFoundErr):
 			WriteError(w, NotFoundError("expense not found"))
 			return
+		case errors.Is(err, domain.ErrForbidden):
+			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
+			return
+		default:
+			slog.ErrorContext(ctx, fmt.Sprintf("failed to delete expense: %v", err))
+			WriteError(w, InternalError())
+			return
 		}
-
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to get expense: %v", err))
-		WriteError(w, InternalError())
-		return
-	}
-
-	if e.AccountUuid != currentAccountUuid {
-		WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
-		return
-	}
-
-	err = eh.expenseManager.Delete(ctx, e)
-	if err != nil {
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to delete expense: %v", err))
-		WriteError(w, InternalError())
-		return
 	}
 
 	WriteSuccess(w, http.StatusOK, "OK")

@@ -172,13 +172,13 @@ func (r *ExpenseRepository) FindByFilter(
 	return out, nil
 }
 
-func (r *ExpenseRepository) Delete(ctx context.Context, accountUuid uuid.UUID, expenseUuid uuid.UUID) error {
+func (r *ExpenseRepository) Delete(ctx context.Context, expenseUuid uuid.UUID) error {
 	const q = `
 		DELETE FROM expense
-		WHERE uuid = $1 AND account_uuid = $2
+		WHERE uuid = $1
 	`
 
-	_, err := r.conn.Exec(ctx, q, expenseUuid, accountUuid)
+	_, err := r.conn.Exec(ctx, q, expenseUuid)
 	if err != nil {
 		return err
 	}

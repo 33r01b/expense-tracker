@@ -48,18 +48,11 @@ func (ah *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	passwordHash, err := ah.securityManager.HashPassword(req.Password)
-	if err != nil {
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to hash account password: %v", err))
-		WriteError(w, InternalError())
-		return
-	}
-
 	a, err := ah.accountManager.Create(ctx, service.CreateAccountInput{
-		FirstName:    req.FirstName,
-		LastName:     req.LastName,
-		Email:        req.Email,
-		PasswordHash: passwordHash,
+		FirstName: req.FirstName,
+		LastName:  req.LastName,
+		Email:     req.Email,
+		Password:  req.Password,
 	})
 	if err != nil {
 		slog.ErrorContext(ctx, fmt.Sprintf("failed to create account: %v", err))
@@ -83,19 +76,9 @@ func (ah *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 func (ah *AccountHandler) Get(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	currentAccountUuid, ok := ParseAccountUuidFromContext(ctx)
+	accountUuid, ok := ParseAccountUuidFromContext(ctx)
 	if !ok {
 		WriteError(w, UnauthorizedError(http.StatusText(http.StatusUnauthorized), nil))
-		return
-	}
-
-	accountUuid, ok := ParseUUIDFromURLParam(w, r, "accountUuid")
-	if !ok {
-		return
-	}
-
-	if currentAccountUuid != accountUuid {
-		WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 		return
 	}
 

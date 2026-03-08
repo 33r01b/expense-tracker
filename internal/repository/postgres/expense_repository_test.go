@@ -365,10 +365,9 @@ func TestExpenseRepository_Delete(t *testing.T) {
 	ctx := context.Background()
 
 	accountA := createTestAccount(t, accountRepo, pool)
-	accountB := createTestAccount(t, accountRepo, pool)
 	categoryA := createExpenseTestCategory(t, categoryRepo, pool, accountA.Uuid, "DeleteA-"+uuid.NewString())
 
-	t.Run("deletes by account and expense uuid", func(t *testing.T) {
+	t.Run("deletes by expense uuid", func(t *testing.T) {
 		now := time.Now().UTC().Truncate(time.Microsecond)
 		expense := domain.Expense{
 			Uuid:         uuid.New(),
@@ -385,7 +384,7 @@ func TestExpenseRepository_Delete(t *testing.T) {
 			t.Fatalf("Save() error = %v", err)
 		}
 
-		if err := repo.Delete(ctx, accountA.Uuid, expense.Uuid); err != nil {
+		if err := repo.Delete(ctx, expense.Uuid); err != nil {
 			t.Fatalf("Delete() error = %v", err)
 		}
 
@@ -399,7 +398,7 @@ func TestExpenseRepository_Delete(t *testing.T) {
 		}
 	})
 
-	t.Run("does not delete expense from another account", func(t *testing.T) {
+	t.Run("deletes expense regardless of account", func(t *testing.T) {
 		now := time.Now().UTC().Truncate(time.Microsecond)
 		expense := domain.Expense{
 			Uuid:         uuid.New(),
@@ -418,8 +417,8 @@ func TestExpenseRepository_Delete(t *testing.T) {
 			t.Fatalf("Save() error = %v", err)
 		}
 
-		if err := repo.Delete(ctx, accountB.Uuid, expense.Uuid); err != nil {
-			t.Fatalf("Delete() with wrong account should not error, got: %v", err)
+		if err := repo.Delete(ctx, expense.Uuid); err != nil {
+			t.Fatalf("Delete() error = %v", err)
 		}
 
 		var count int
@@ -427,8 +426,8 @@ func TestExpenseRepository_Delete(t *testing.T) {
 		if err != nil {
 			t.Fatalf("count query error = %v", err)
 		}
-		if count != 1 {
-			t.Fatalf("expense count = %d, want 1", count)
+		if count != 0 {
+			t.Fatalf("expense count = %d, want 0", count)
 		}
 	})
 }

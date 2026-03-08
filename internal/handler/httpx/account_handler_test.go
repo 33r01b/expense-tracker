@@ -47,11 +47,11 @@ func (m *accountRepoMock) GetByEmail(ctx context.Context, email string) (*domain
 }
 
 func newTestAccountHandler(repo *accountRepoMock) *AccountHandler {
-	am := service.NewAccountManager(repo)
 	sm := security.NewManager(&config.SecurityConfig{
 		JWTSecretKey: "test-secret",
 		JWTLifetime:  15 * time.Minute,
 	})
+	am := service.NewAccountManager(repo, sm)
 
 	return NewAccountHandler(am, sm, NewValidator())
 }
@@ -308,7 +308,6 @@ func TestAccountHandler_Create(t *testing.T) {
 
 func TestAccountHandler_Get(t *testing.T) {
 	t.Run("returns 401 when account uuid missing in context", func(t *testing.T) {
-		uid := uuid.New()
 		repo := &accountRepoMock{
 			getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
 				t.Fatal("repo.GetByUuid should not be called without account uuid in context")
@@ -317,8 +316,7 @@ func TestAccountHandler_Get(t *testing.T) {
 		}
 		handler := newTestAccountHandler(repo)
 
-		req := httptest.NewRequest(http.MethodGet, "/account/"+uid.String(), nil)
-		req = withAccountUUIDURLParam(req, uid)
+		req := httptest.NewRequest(http.MethodGet, "/account/", nil)
 		rec := httptest.NewRecorder()
 
 		handler.Get(rec, req)
@@ -329,7 +327,6 @@ func TestAccountHandler_Get(t *testing.T) {
 	})
 
 	t.Run("returns 401 when account uuid in context has invalid type", func(t *testing.T) {
-		uid := uuid.New()
 		repo := &accountRepoMock{
 			getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
 				t.Fatal("repo.GetByUuid should not be called with invalid account uuid context type")
@@ -338,8 +335,7 @@ func TestAccountHandler_Get(t *testing.T) {
 		}
 		handler := newTestAccountHandler(repo)
 
-		req := httptest.NewRequest(http.MethodGet, "/account/"+uid.String(), nil)
-		req = withAccountUUIDURLParam(req, uid)
+		req := httptest.NewRequest(http.MethodGet, "/account/", nil)
 		req = withInvalidAccountUUIDCtx(req)
 		rec := httptest.NewRecorder()
 
@@ -347,34 +343,6 @@ func TestAccountHandler_Get(t *testing.T) {
 
 		if rec.Code != http.StatusUnauthorized {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
-		}
-	})
-
-	t.Run("returns 403 when token account uuid differs from url param", func(t *testing.T) {
-		requestedUID := uuid.New()
-		tokenUID := uuid.New()
-		called := false
-
-		repo := &accountRepoMock{
-			getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
-				called = true
-				return nil, nil
-			},
-		}
-		handler := newTestAccountHandler(repo)
-
-		req := httptest.NewRequest(http.MethodGet, "/account/"+requestedUID.String(), nil)
-		req = withAccountUUIDURLParam(req, requestedUID)
-		req = withAccountUUIDCtx(req, tokenUID)
-		rec := httptest.NewRecorder()
-
-		handler.Get(rec, req)
-
-		if rec.Code != http.StatusForbidden {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
-		}
-		if called {
-			t.Fatal("repo.GetByUuid should not be called when token uuid differs from requested uuid")
 		}
 	})
 
@@ -400,8 +368,7 @@ func TestAccountHandler_Get(t *testing.T) {
 		}
 		handler := newTestAccountHandler(repo)
 
-		req := httptest.NewRequest(http.MethodGet, "/account/"+uid.String(), nil)
-		req = withAccountUUIDURLParam(req, uid)
+		req := httptest.NewRequest(http.MethodGet, "/account/", nil)
 		req = withAccountUUIDCtx(req, uid)
 		rec := httptest.NewRecorder()
 
@@ -437,29 +404,6 @@ func TestAccountHandler_Get(t *testing.T) {
 		}
 	})
 
-	t.Run("returns 400 for invalid uuid with valid token", func(t *testing.T) {
-		repo := &accountRepoMock{}
-		handler := newTestAccountHandler(repo)
-
-		req := httptest.NewRequest(http.MethodGet, "/account/not-a-uuid", nil)
-		req = withRawAccountUUIDURLParam(req, "not-a-uuid")
-		req = withAccountUUIDCtx(req, uuid.New())
-		rec := httptest.NewRecorder()
-
-		handler.Get(rec, req)
-
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
-		}
-		var errResp ErrorResponse
-		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
-			t.Fatalf("failed to decode error response JSON: %v", err)
-		}
-		if errResp.Error.Message != "invalid uuid" {
-			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "invalid uuid")
-		}
-	})
-
 	t.Run("returns 404 when account not found", func(t *testing.T) {
 		uid := uuid.New()
 
@@ -470,8 +414,7 @@ func TestAccountHandler_Get(t *testing.T) {
 		}
 		handler := newTestAccountHandler(repo)
 
-		req := httptest.NewRequest(http.MethodGet, "/account/"+uid.String(), nil)
-		req = withAccountUUIDURLParam(req, uid)
+		req := httptest.NewRequest(http.MethodGet, "/account/", nil)
 		req = withAccountUUIDCtx(req, uid)
 		rec := httptest.NewRecorder()
 
@@ -492,8 +435,7 @@ func TestAccountHandler_Get(t *testing.T) {
 		}
 		handler := newTestAccountHandler(repo)
 
-		req := httptest.NewRequest(http.MethodGet, "/account/"+uid.String(), nil)
-		req = withAccountUUIDURLParam(req, uid)
+		req := httptest.NewRequest(http.MethodGet, "/account/", nil)
 		req = withAccountUUIDCtx(req, uid)
 		rec := httptest.NewRecorder()
 

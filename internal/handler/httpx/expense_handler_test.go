@@ -1,7 +1,9 @@
 package httpx
 
 import (
+	"33r01b/expense-tracker/internal/config"
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security"
 	"33r01b/expense-tracker/internal/security/auth"
 	"33r01b/expense-tracker/internal/service"
 	"context"
@@ -40,7 +42,7 @@ type expenseHandlerExpenseRepoMock struct {
 	saveFn         func(ctx context.Context, expense *domain.Expense) error
 	getByUuidFn    func(ctx context.Context, expenseUuid uuid.UUID) (*domain.Expense, error)
 	findByFilterFn func(ctx context.Context, filter service.ExpenseFilter, page service.Pagination) ([]domain.Expense, error)
-	deleteFn       func(ctx context.Context, accountUuid uuid.UUID, expenseUuid uuid.UUID) error
+	deleteFn       func(ctx context.Context, expenseUuid uuid.UUID) error
 }
 
 func (m *expenseHandlerExpenseRepoMock) Save(ctx context.Context, expense *domain.Expense) error {
@@ -64,9 +66,9 @@ func (m *expenseHandlerExpenseRepoMock) FindByFilter(ctx context.Context, filter
 	return nil, nil
 }
 
-func (m *expenseHandlerExpenseRepoMock) Delete(ctx context.Context, accountUuid uuid.UUID, expenseUuid uuid.UUID) error {
+func (m *expenseHandlerExpenseRepoMock) Delete(ctx context.Context, expenseUuid uuid.UUID) error {
 	if m.deleteFn != nil {
-		return m.deleteFn(ctx, accountUuid, expenseUuid)
+		return m.deleteFn(ctx, expenseUuid)
 	}
 	return nil
 }
@@ -75,12 +77,22 @@ func newExpenseHandlerForTest(
 	accountRepo *expenseHandlerAccountRepoMock,
 	expenseRepo *expenseHandlerExpenseRepoMock,
 ) *ExpenseHandler {
+	categoryRepo := &expenseCategoryRepoMock{}
+
 	return NewExpenseHandler(
-		service.NewExpenseManager(expenseRepo),
-		service.NewAccountManager(accountRepo),
-		service.NewExpenseCategoryManager(&expenseCategoryRepoMock{}),
+		service.NewExpenseManager(expenseRepo, categoryRepo, accountRepo),
+		newExpenseTestAccountManager(accountRepo),
+		service.NewExpenseCategoryManager(categoryRepo, accountRepo),
 		NewValidator(),
 	)
+}
+
+func newExpenseTestAccountManager(repo *expenseHandlerAccountRepoMock) *service.AccountManager {
+	sm := security.NewManager(&config.SecurityConfig{
+		JWTSecretKey: "test-secret",
+		JWTLifetime:  15 * time.Minute,
+	})
+	return service.NewAccountManager(repo, sm)
 }
 
 func requestWithExpenseAccountUUID(req *http.Request, uid uuid.UUID) *http.Request {
@@ -178,24 +190,28 @@ func TestExpenseHandler_Create(t *testing.T) {
 		}
 
 		handler := NewExpenseHandler(
-			service.NewExpenseManager(&expenseHandlerExpenseRepoMock{
-				saveFn: func(ctx context.Context, expense *domain.Expense) error {
-					t.Fatal("expense manager should not create expense with nil uuid category")
-					return nil
+			service.NewExpenseManager(
+				&expenseHandlerExpenseRepoMock{
+					saveFn: func(ctx context.Context, expense *domain.Expense) error {
+						t.Fatal("expense manager should not create expense with nil uuid category")
+						return nil
+					},
 				},
-			}),
-			service.NewAccountManager(&expenseHandlerAccountRepoMock{
-				getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
-					t.Fatal("account manager should not be called for nil uuid category")
-					return nil, nil
+				&expenseCategoryRepoMock{
+					getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+						t.Fatal("category manager should not be called for nil uuid category")
+						return nil, nil
+					},
 				},
-			}),
-			service.NewExpenseCategoryManager(&expenseCategoryRepoMock{
-				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
-					t.Fatal("category manager should not be called for nil uuid category")
-					return nil, nil
+				&expenseHandlerAccountRepoMock{
+					getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+						t.Fatal("account manager should not be called for nil uuid category")
+						return nil, nil
+					},
 				},
-			}),
+			),
+			newExpenseTestAccountManager(&expenseHandlerAccountRepoMock{}),
+			service.NewExpenseCategoryManager(&expenseCategoryRepoMock{}, &expenseHandlerAccountRepoMock{}),
 			NewValidator(),
 		)
 
@@ -224,26 +240,29 @@ func TestExpenseHandler_Create(t *testing.T) {
 		categoryUID := uuid.New()
 
 		handler := NewExpenseHandler(
-			service.NewExpenseManager(&expenseHandlerExpenseRepoMock{
-				saveFn: func(ctx context.Context, expense *domain.Expense) error {
-					t.Fatal("expense manager should not create expense with foreign category")
-					return nil
+			service.NewExpenseManager(
+				&expenseHandlerExpenseRepoMock{
+					saveFn: func(ctx context.Context, expense *domain.Expense) error {
+						t.Fatal("expense manager should not create expense with foreign category")
+						return nil
+					},
 				},
-			}),
-			service.NewAccountManager(&expenseHandlerAccountRepoMock{
-				getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
-					t.Fatal("account manager should not be called for foreign category")
-					return nil, nil
+				&expenseCategoryRepoMock{
+					getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+						return &domain.ExpenseCategory{
+							Uuid:        categoryUID,
+							AccountUuid: otherAccountUID,
+						}, nil
+					},
 				},
-			}),
-			service.NewExpenseCategoryManager(&expenseCategoryRepoMock{
-				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
-					return &domain.ExpenseCategory{
-						Uuid:        categoryUID,
-						AccountUuid: otherAccountUID,
-					}, nil
+				&expenseHandlerAccountRepoMock{
+					getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+						return &domain.Account{Uuid: accountUID}, nil
+					},
 				},
-			}),
+			),
+			newExpenseTestAccountManager(&expenseHandlerAccountRepoMock{}),
+			service.NewExpenseCategoryManager(&expenseCategoryRepoMock{}, &expenseHandlerAccountRepoMock{}),
 			NewValidator(),
 		)
 
@@ -269,23 +288,26 @@ func TestExpenseHandler_Create(t *testing.T) {
 		categoryUID := uuid.New()
 
 		handler := NewExpenseHandler(
-			service.NewExpenseManager(&expenseHandlerExpenseRepoMock{
-				saveFn: func(ctx context.Context, expense *domain.Expense) error {
-					t.Fatal("expense manager should not create expense when category is missing")
-					return nil
+			service.NewExpenseManager(
+				&expenseHandlerExpenseRepoMock{
+					saveFn: func(ctx context.Context, expense *domain.Expense) error {
+						t.Fatal("expense manager should not create expense when category is missing")
+						return nil
+					},
 				},
-			}),
-			service.NewAccountManager(&expenseHandlerAccountRepoMock{
-				getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
-					t.Fatal("account manager should not be called when category is missing")
-					return nil, nil
+				&expenseCategoryRepoMock{
+					getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+						return nil, domain.NewExpenseCategoryNotFoundErrorByUuid(categoryUuid)
+					},
 				},
-			}),
-			service.NewExpenseCategoryManager(&expenseCategoryRepoMock{
-				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
-					return nil, domain.NewExpenseCategoryNotFoundErrorByUuid(categoryUuid)
+				&expenseHandlerAccountRepoMock{
+					getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+						return &domain.Account{Uuid: accountUID}, nil
+					},
 				},
-			}),
+			),
+			newExpenseTestAccountManager(&expenseHandlerAccountRepoMock{}),
+			service.NewExpenseCategoryManager(&expenseCategoryRepoMock{}, &expenseHandlerAccountRepoMock{}),
 			NewValidator(),
 		)
 
@@ -314,7 +336,7 @@ func TestExpenseHandler_Create(t *testing.T) {
 		}
 	})
 
-	t.Run("returns 404 when account not found", func(t *testing.T) {
+	t.Run("returns 400 when account not found", func(t *testing.T) {
 		accountUID := uuid.New()
 		handler := newExpenseHandlerForTest(
 			&expenseHandlerAccountRepoMock{
@@ -336,8 +358,8 @@ func TestExpenseHandler_Create(t *testing.T) {
 
 		handler.Create(rec, req)
 
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 		}
 	})
 
@@ -378,24 +400,28 @@ func TestExpenseHandler_Create(t *testing.T) {
 		spentAt := time.Date(2026, time.March, 1, 12, 0, 0, 0, time.UTC)
 
 		handler := NewExpenseHandler(
-			service.NewExpenseManager(&expenseHandlerExpenseRepoMock{
-				saveFn: func(ctx context.Context, expense *domain.Expense) error {
-					return nil
+			service.NewExpenseManager(
+				&expenseHandlerExpenseRepoMock{
+					saveFn: func(ctx context.Context, expense *domain.Expense) error {
+						return nil
+					},
 				},
-			}),
-			service.NewAccountManager(&expenseHandlerAccountRepoMock{
-				getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
-					return &domain.Account{Uuid: accountUID}, nil
+				&expenseCategoryRepoMock{
+					getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+						return &domain.ExpenseCategory{
+							Uuid:        categoryUID,
+							AccountUuid: accountUID,
+						}, nil
+					},
 				},
-			}),
-			service.NewExpenseCategoryManager(&expenseCategoryRepoMock{
-				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
-					return &domain.ExpenseCategory{
-						Uuid:        categoryUID,
-						AccountUuid: accountUID,
-					}, nil
+				&expenseHandlerAccountRepoMock{
+					getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+						return &domain.Account{Uuid: accountUID}, nil
+					},
 				},
-			}),
+			),
+			newExpenseTestAccountManager(&expenseHandlerAccountRepoMock{}),
+			service.NewExpenseCategoryManager(&expenseCategoryRepoMock{}, &expenseHandlerAccountRepoMock{}),
 			NewValidator(),
 		)
 
@@ -844,7 +870,7 @@ func TestExpenseHandler_Delete(t *testing.T) {
 						AccountUuid: accountUID,
 					}, nil
 				},
-				deleteFn: func(ctx context.Context, accountUuid uuid.UUID, expenseUuid uuid.UUID) error {
+				deleteFn: func(ctx context.Context, expenseUuid uuid.UUID) error {
 					return errors.New("db error")
 				},
 			},
@@ -874,7 +900,7 @@ func TestExpenseHandler_Delete(t *testing.T) {
 						AccountUuid: accountUID,
 					}, nil
 				},
-				deleteFn: func(ctx context.Context, accountUuid uuid.UUID, expenseUuid uuid.UUID) error {
+				deleteFn: func(ctx context.Context, expenseUuid uuid.UUID) error {
 					return nil
 				},
 			},

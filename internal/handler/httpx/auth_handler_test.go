@@ -42,7 +42,8 @@ func newTestAuthHandler(repo *authAccountRepoMock) *AuthHandler {
 		JWTSecretKey: "test-secret",
 		JWTLifetime:  15 * time.Minute,
 	}
-	return NewAuthHandler(service.NewAccountManager(repo), security.NewManager(cfg), NewValidator())
+	sm := security.NewManager(cfg)
+	return NewAuthHandler(service.NewAccountManager(repo, sm), sm, NewValidator())
 }
 
 func TestAuthHandler_Login(t *testing.T) {

@@ -1,7 +1,9 @@
 package service
 
 import (
+	"33r01b/expense-tracker/internal/config"
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security"
 	"context"
 	"errors"
 	"testing"
@@ -38,13 +40,20 @@ func (m *accountRepoMock) GetByEmail(ctx context.Context, email string) (*domain
 	return nil, nil
 }
 
+func newTestAccountManager(repo *accountRepoMock) *AccountManager {
+	sm := security.NewManager(&config.SecurityConfig{
+		JWTSecretKey: "test-secret",
+	})
+	return NewAccountManager(repo, sm)
+}
+
 func TestAccountManager_CreateAccount_Success(t *testing.T) {
 	ctx := context.Background()
 	in := CreateAccountInput{
-		FirstName:    "John",
-		LastName:     "Doe",
-		Email:        "john.doe@test.com",
-		PasswordHash: "hash",
+		FirstName: "John",
+		LastName:  "Doe",
+		Email:     "john.doe@test.com",
+		Password:  "hash",
 	}
 
 	var gotCtx context.Context
@@ -60,7 +69,7 @@ func TestAccountManager_CreateAccount_Success(t *testing.T) {
 		},
 	}
 
-	am := NewAccountManager(repo)
+	am := newTestAccountManager(repo)
 
 	account, err := am.Create(ctx, in)
 	if err != nil {
@@ -70,7 +79,7 @@ func TestAccountManager_CreateAccount_Success(t *testing.T) {
 		t.Fatal("Create() returned nil account")
 	}
 	if !saveCalled {
-		t.Fatal("repo.Save was not called")
+		t.Fatal("accountRepo.Save was not called")
 	}
 	if gotCtx != ctx {
 		t.Errorf("ctx passed to Save differs from input ctx")
@@ -85,7 +94,7 @@ func TestAccountManager_CreateAccount_Success(t *testing.T) {
 		t.Errorf("Email = %q, want %q", account.Email, in.Email)
 	}
 	if account.PasswordHash == "" {
-		t.Fatal("PasswordHash is empty")
+		t.Fatal("Password is empty")
 	}
 	if gotAccount.FirstName != in.FirstName {
 		t.Errorf("saved FirstName = %q, want %q", gotAccount.FirstName, in.FirstName)
@@ -96,18 +105,18 @@ func TestAccountManager_CreateAccount_Success(t *testing.T) {
 	if gotAccount.Email != in.Email {
 		t.Errorf("saved Email = %q, want %q", gotAccount.Email, in.Email)
 	}
-	if gotAccount.PasswordHash != in.PasswordHash {
-		t.Errorf("saved PasswordHash = %q, want %q", gotAccount.PasswordHash, in.PasswordHash)
+	if gotAccount.PasswordHash == in.Password {
+		t.Fatalf("saved PasswordHash should be hashed, got plain password")
 	}
 }
 
 func TestAccountManager_CreateAccount_RepoError(t *testing.T) {
 	ctx := context.Background()
 	in := CreateAccountInput{
-		FirstName:    "Jane",
-		LastName:     "Doe",
-		Email:        "jane.doe@test.com",
-		PasswordHash: "password123",
+		FirstName: "Jane",
+		LastName:  "Doe",
+		Email:     "jane.doe@test.com",
+		Password:  "password123",
 	}
 	wantErr := errors.New("save failed")
 
@@ -117,7 +126,7 @@ func TestAccountManager_CreateAccount_RepoError(t *testing.T) {
 		},
 	}
 
-	am := NewAccountManager(repo)
+	am := newTestAccountManager(repo)
 
 	account, err := am.Create(ctx, in)
 	if !errors.Is(err, wantErr) {
@@ -131,10 +140,10 @@ func TestAccountManager_CreateAccount_RepoError(t *testing.T) {
 func TestAccountManager_CreateAccount_InvalidInput(t *testing.T) {
 	ctx := context.Background()
 	in := CreateAccountInput{
-		FirstName:    "",
-		LastName:     "Doe",
-		Email:        "john.doe@test.com",
-		PasswordHash: "hash",
+		FirstName: "",
+		LastName:  "Doe",
+		Email:     "john.doe@test.com",
+		Password:  "hash",
 	}
 
 	saveCalled := false
@@ -145,7 +154,7 @@ func TestAccountManager_CreateAccount_InvalidInput(t *testing.T) {
 		},
 	}
 
-	am := NewAccountManager(repo)
+	am := newTestAccountManager(repo)
 
 	account, err := am.Create(ctx, in)
 	if !errors.Is(err, domain.ErrAccountFirstNameRequired) {
@@ -155,7 +164,7 @@ func TestAccountManager_CreateAccount_InvalidInput(t *testing.T) {
 		t.Fatalf("Create() account = %+v, want nil", account)
 	}
 	if saveCalled {
-		t.Fatal("repo.Save was called for invalid input")
+		t.Fatal("accountRepo.Save was called for invalid input")
 	}
 }
 
@@ -181,7 +190,7 @@ func TestAccountManager_GetByUuid_Success(t *testing.T) {
 		},
 	}
 
-	am := NewAccountManager(repo)
+	am := newTestAccountManager(repo)
 
 	gotAccount, err := am.GetByUuid(ctx, id)
 	if err != nil {
@@ -212,7 +221,7 @@ func TestAccountManager_GetByUuid_RepoError(t *testing.T) {
 		},
 	}
 
-	am := NewAccountManager(repo)
+	am := newTestAccountManager(repo)
 
 	gotAccount, err := am.GetByUuid(ctx, id)
 	if !errors.Is(err, wantErr) {

@@ -43,7 +43,7 @@ func NewRouter(
 		r.Group(func(r chi.Router) {
 			r.Use(AuthMiddleware(securityManager))
 
-			r.Get("/{accountUuid}", accountHandler.Get)
+			r.Get("/", accountHandler.Get)
 		})
 	})
 

@@ -2,10 +2,18 @@ package service
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security"
 	"context"
+	"fmt"
+	"log/slog"
 
 	"github.com/google/uuid"
 )
+
+type AccountManager struct {
+	accountRepo     AccountRepository
+	securityManager *security.Manager
+}
 
 type AccountRepository interface {
 	Save(ctx context.Context, a domain.Account) error
@@ -13,30 +21,33 @@ type AccountRepository interface {
 	GetByEmail(ctx context.Context, email string) (*domain.Account, error)
 }
 
-type AccountManager struct {
-	repo AccountRepository
+type CreateAccountInput struct {
+	FirstName string
+	LastName  string
+	Email     string
+	Password  string
 }
 
-func NewAccountManager(repo AccountRepository) *AccountManager {
+func NewAccountManager(accountRepo AccountRepository, securityManager *security.Manager) *AccountManager {
 	return &AccountManager{
-		repo: repo,
+		accountRepo:     accountRepo,
+		securityManager: securityManager,
 	}
 }
 
-type CreateAccountInput struct {
-	FirstName    string
-	LastName     string
-	Email        string
-	PasswordHash string
-}
-
 func (am *AccountManager) Create(ctx context.Context, in CreateAccountInput) (*domain.Account, error) {
-	a, err := domain.NewAccount(in.FirstName, in.LastName, in.Email, in.PasswordHash)
+	passwordHash, err := am.securityManager.HashPassword(in.Password)
+	if err != nil {
+		slog.ErrorContext(ctx, fmt.Sprintf("failed to hash account password: %v", err))
+		return nil, err
+	}
+
+	a, err := domain.NewAccount(in.FirstName, in.LastName, in.Email, passwordHash)
 	if err != nil {
 		return nil, err
 	}
 
-	err = am.repo.Save(ctx, *a)
+	err = am.accountRepo.Save(ctx, *a)
 	if err != nil {
 		return nil, err
 	}
@@ -45,9 +56,9 @@ func (am *AccountManager) Create(ctx context.Context, in CreateAccountInput) (*d
 }
 
 func (am *AccountManager) GetByUuid(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
-	return am.repo.GetByUuid(ctx, accountUuid)
+	return am.accountRepo.GetByUuid(ctx, accountUuid)
 }
 
 func (am *AccountManager) GetByEmail(ctx context.Context, accountEmail string) (*domain.Account, error) {
-	return am.repo.GetByEmail(ctx, accountEmail)
+	return am.accountRepo.GetByEmail(ctx, accountEmail)
 }

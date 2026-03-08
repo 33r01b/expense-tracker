@@ -53,7 +53,7 @@ func TestAccountRepository_Save(t *testing.T) {
 			t.Errorf("Email = %q, want %q", saved.Email, account.Email)
 		}
 		if saved.PasswordHash != account.PasswordHash {
-			t.Errorf("PasswordHash = %q, want %q", saved.PasswordHash, account.PasswordHash)
+			t.Errorf("Password = %q, want %q", saved.PasswordHash, account.PasswordHash)
 		}
 		if !saved.CreatedAt.Equal(account.CreatedAt) {
 			t.Errorf("CreatedAt = %v, want %v", saved.CreatedAt, account.CreatedAt)
@@ -178,7 +178,7 @@ func TestAccountRepository_GetByUuid(t *testing.T) {
 			t.Errorf("Email = %q, want %q", got.Email, account.Email)
 		}
 		if got.PasswordHash != account.PasswordHash {
-			t.Errorf("PasswordHash = %q, want %q", got.PasswordHash, account.PasswordHash)
+			t.Errorf("Password = %q, want %q", got.PasswordHash, account.PasswordHash)
 		}
 		if !got.CreatedAt.Equal(account.CreatedAt) {
 			t.Errorf("CreatedAt = %v, want %v", got.CreatedAt, account.CreatedAt)
@@ -247,7 +247,7 @@ func TestAccountRepository_GetByEmail(t *testing.T) {
 			t.Errorf("Email = %q, want %q", got.Email, account.Email)
 		}
 		if got.PasswordHash != account.PasswordHash {
-			t.Errorf("PasswordHash = %q, want %q", got.PasswordHash, account.PasswordHash)
+			t.Errorf("Password = %q, want %q", got.PasswordHash, account.PasswordHash)
 		}
 		if !got.CreatedAt.Equal(account.CreatedAt) {
 			t.Errorf("CreatedAt = %v, want %v", got.CreatedAt, account.CreatedAt)

@@ -39,7 +39,7 @@ func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	return true
 }
 
-func ParseUUIDFromURLParam(w http.ResponseWriter, r *http.Request, key string) (uuid.UUID, bool) {
+func ParseUuidFromURLParam(w http.ResponseWriter, r *http.Request, key string) (uuid.UUID, bool) {
 	ctx := r.Context()
 	var zero uuid.UUID
 

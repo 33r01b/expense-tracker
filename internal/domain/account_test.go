@@ -27,7 +27,7 @@ func TestNewAccount_Success(t *testing.T) {
 		t.Errorf("Email = %q, want %q", a.Email, "john.doe@test.com")
 	}
 	if a.PasswordHash != "hash" {
-		t.Errorf("PasswordHash = %q, want %q", a.PasswordHash, "hash")
+		t.Errorf("Password = %q, want %q", a.PasswordHash, "hash")
 	}
 	if a.CreatedAt.IsZero() {
 		t.Fatal("CreatedAt must be non-zero")

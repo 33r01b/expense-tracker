@@ -38,14 +38,22 @@ func (m *expenseCategoryAccountRepoMock) GetByEmail(ctx context.Context, email s
 
 type expenseCategoryRepoMock struct {
 	saveFn          func(ctx context.Context, category *domain.ExpenseCategory) error
+	updateFn        func(ctx context.Context, category *domain.ExpenseCategory) error
 	getByUuidFn     func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error)
 	findByAccountFn func(ctx context.Context, accountUuid uuid.UUID) ([]domain.ExpenseCategory, error)
-	deleteFn        func(ctx context.Context, accountUuid uuid.UUID, categoryUuid uuid.UUID) error
+	deleteFn        func(ctx context.Context, categoryUuid uuid.UUID) error
 }
 
 func (m *expenseCategoryRepoMock) Save(ctx context.Context, category *domain.ExpenseCategory) error {
 	if m.saveFn != nil {
 		return m.saveFn(ctx, category)
+	}
+	return nil
+}
+
+func (m *expenseCategoryRepoMock) Update(ctx context.Context, category *domain.ExpenseCategory) error {
+	if m.updateFn != nil {
+		return m.updateFn(ctx, category)
 	}
 	return nil
 }
@@ -64,9 +72,9 @@ func (m *expenseCategoryRepoMock) FindByAccount(ctx context.Context, accountUuid
 	return nil, nil
 }
 
-func (m *expenseCategoryRepoMock) Delete(ctx context.Context, accountUuid uuid.UUID, categoryUuid uuid.UUID) error {
+func (m *expenseCategoryRepoMock) Delete(ctx context.Context, categoryUuid uuid.UUID) error {
 	if m.deleteFn != nil {
-		return m.deleteFn(ctx, accountUuid, categoryUuid)
+		return m.deleteFn(ctx, categoryUuid)
 	}
 	return nil
 }
@@ -76,8 +84,7 @@ func newExpenseCategoryHandlerForTest(
 	categoryRepo *expenseCategoryRepoMock,
 ) *ExpenseCategoryHandler {
 	return NewExpenseCategoryHandler(
-		service.NewExpenseCategoryManager(categoryRepo),
-		service.NewAccountManager(accountRepo),
+		service.NewExpenseCategoryManager(categoryRepo, accountRepo),
 		NewValidator(),
 	)
 }
@@ -558,7 +565,7 @@ func TestExpenseCategoryHandler_Delete(t *testing.T) {
 						AccountUuid: accountUID,
 					}, nil
 				},
-				deleteFn: func(ctx context.Context, accountUuid uuid.UUID, categoryUuid uuid.UUID) error {
+				deleteFn: func(ctx context.Context, categoryUuid uuid.UUID) error {
 					return errors.New("db error")
 				},
 			},
@@ -589,11 +596,8 @@ func TestExpenseCategoryHandler_Delete(t *testing.T) {
 						AccountUuid: accountUID,
 					}, nil
 				},
-				deleteFn: func(ctx context.Context, accountUuid uuid.UUID, categoryUuid uuid.UUID) error {
+				deleteFn: func(ctx context.Context, categoryUuid uuid.UUID) error {
 					deleteCalled = true
-					if accountUuid != accountUID {
-						t.Fatalf("accountUuid = %s, want %s", accountUuid, accountUID)
-					}
 					if categoryUuid != categoryUID {
 						t.Fatalf("categoryUuid = %s, want %s", categoryUuid, categoryUID)
 					}

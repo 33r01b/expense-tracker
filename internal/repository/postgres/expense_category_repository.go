@@ -42,6 +42,28 @@ func (r *ExpenseCategoryRepository) Save(ctx context.Context, c *domain.ExpenseC
 	return nil
 }
 
+func (r *ExpenseCategoryRepository) Update(ctx context.Context, c *domain.ExpenseCategory) error {
+	const q = `
+		UPDATE expense_category
+		SET name = $1, description = $2, updated_at = $3
+		WHERE uuid = $4
+	`
+	_, err := r.conn.Exec(
+		ctx,
+		q,
+		c.Name,
+		c.Description,
+		c.UpdatedAt,
+		c.Uuid,
+	)
+
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func (r *ExpenseCategoryRepository) GetByUuid(
 	ctx context.Context,
 	categoryUuid uuid.UUID,
@@ -114,13 +136,13 @@ func (r *ExpenseCategoryRepository) FindByAccount(
 	return out, nil
 }
 
-func (r *ExpenseCategoryRepository) Delete(ctx context.Context, accountUuid uuid.UUID, categoryUuid uuid.UUID) error {
+func (r *ExpenseCategoryRepository) Delete(ctx context.Context, categoryUuid uuid.UUID) error {
 	const q = `
 		DELETE 
 		FROM expense_category
-		WHERE uuid = $1 AND account_uuid = $2
+		WHERE uuid = $1
 	`
-	_, err := r.conn.Exec(ctx, q, categoryUuid, accountUuid)
+	_, err := r.conn.Exec(ctx, q, categoryUuid)
 	if err != nil {
 		return err
 	}

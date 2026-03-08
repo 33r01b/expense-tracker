@@ -14,7 +14,7 @@ type expenseRepoMock struct {
 	saveFn         func(ctx context.Context, expense *domain.Expense) error
 	getByUuidFn    func(ctx context.Context, expenseUuid uuid.UUID) (*domain.Expense, error)
 	findByFilterFn func(ctx context.Context, filter ExpenseFilter, page Pagination) ([]domain.Expense, error)
-	deleteFn       func(ctx context.Context, accountUuid uuid.UUID, expenseUuid uuid.UUID) error
+	deleteFn       func(ctx context.Context, expenseUuid uuid.UUID) error
 }
 
 func (m *expenseRepoMock) Save(ctx context.Context, expense *domain.Expense) error {
@@ -38,21 +38,25 @@ func (m *expenseRepoMock) FindByFilter(ctx context.Context, filter ExpenseFilter
 	return nil, nil
 }
 
-func (m *expenseRepoMock) Delete(ctx context.Context, accountUuid uuid.UUID, expenseUuid uuid.UUID) error {
+func (m *expenseRepoMock) Delete(ctx context.Context, expenseUuid uuid.UUID) error {
 	if m.deleteFn != nil {
-		return m.deleteFn(ctx, accountUuid, expenseUuid)
+		return m.deleteFn(ctx, expenseUuid)
 	}
 	return nil
 }
 
+func newExpenseManagerForTest(expenseRepo ExpenseRepository) *ExpenseManager {
+	return NewExpenseManager(expenseRepo, &expenseCategoryRepoMock{}, &accountRepoMock{})
+}
+
 func TestExpenseManager_Create_Success(t *testing.T) {
 	ctx := context.Background()
+	accountUuid := uuid.New()
 	categoryUuid := uuid.New()
 	in := CreateExpenseInput{
 		Amount:       1599,
 		Name:         " Lunch ",
 		Description:  "Business lunch",
-		AccountUuid:  uuid.New(),
 		CategoryUuid: &categoryUuid,
 		SpentAt:      time.Now().UTC(),
 	}
@@ -68,9 +72,24 @@ func TestExpenseManager_Create_Success(t *testing.T) {
 		},
 	}
 
-	em := NewExpenseManager(repo)
+	em := NewExpenseManager(
+		repo,
+		&expenseCategoryRepoMock{
+			getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+				return &domain.ExpenseCategory{
+					Uuid:        categoryUuid,
+					AccountUuid: accountUuid,
+				}, nil
+			},
+		},
+		&accountRepoMock{
+			getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+				return &domain.Account{Uuid: accountUuid}, nil
+			},
+		},
+	)
 
-	expense, err := em.Create(ctx, in)
+	expense, err := em.Create(ctx, accountUuid, in)
 	if err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
@@ -78,13 +97,13 @@ func TestExpenseManager_Create_Success(t *testing.T) {
 		t.Fatal("Create() returned nil expense")
 	}
 	if gotExpense == nil {
-		t.Fatal("repo.Save was not called")
+		t.Fatal("accountRepo.Save was not called")
 	}
 	if gotCtx != ctx {
 		t.Errorf("ctx passed to Save differs from input ctx")
 	}
 	if expense != gotExpense {
-		t.Errorf("Create() returned different expense pointer than passed to repo.Save")
+		t.Errorf("Create() returned different expense pointer than passed to accountRepo.Save")
 	}
 	if expense.Amount != in.Amount {
 		t.Errorf("Amount = %d, want %d", expense.Amount, in.Amount)
@@ -95,8 +114,8 @@ func TestExpenseManager_Create_Success(t *testing.T) {
 	if expense.Description != in.Description {
 		t.Errorf("Description = %q, want %q", expense.Description, in.Description)
 	}
-	if expense.AccountUuid != in.AccountUuid {
-		t.Errorf("AccountUuid = %v, want %v", expense.AccountUuid, in.AccountUuid)
+	if expense.AccountUuid != accountUuid {
+		t.Errorf("AccountUuid = %v, want %v", expense.AccountUuid, accountUuid)
 	}
 	if expense.CategoryUuid == nil || *expense.CategoryUuid != categoryUuid {
 		t.Errorf("CategoryUuid = %v, want %v", expense.CategoryUuid, categoryUuid)
@@ -108,11 +127,11 @@ func TestExpenseManager_Create_Success(t *testing.T) {
 
 func TestExpenseManager_Create_RepoError(t *testing.T) {
 	ctx := context.Background()
+	accountUuid := uuid.New()
 	in := CreateExpenseInput{
 		Amount:      2000,
 		Name:        "Taxi",
 		Description: "Airport",
-		AccountUuid: uuid.New(),
 		SpentAt:     time.Now().UTC(),
 	}
 	wantErr := errors.New("save failed")
@@ -123,9 +142,17 @@ func TestExpenseManager_Create_RepoError(t *testing.T) {
 		},
 	}
 
-	em := NewExpenseManager(repo)
+	em := NewExpenseManager(
+		repo,
+		&expenseCategoryRepoMock{},
+		&accountRepoMock{
+			getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+				return &domain.Account{Uuid: accountUuid}, nil
+			},
+		},
+	)
 
-	expense, err := em.Create(ctx, in)
+	expense, err := em.Create(ctx, accountUuid, in)
 	if !errors.Is(err, wantErr) {
 		t.Fatalf("Create() error = %v, want %v", err, wantErr)
 	}
@@ -136,11 +163,11 @@ func TestExpenseManager_Create_RepoError(t *testing.T) {
 
 func TestExpenseManager_Create_InvalidInput(t *testing.T) {
 	ctx := context.Background()
+	accountUuid := uuid.New()
 	in := CreateExpenseInput{
 		Amount:      1000,
 		Name:        " ",
 		Description: "No name",
-		AccountUuid: uuid.New(),
 		SpentAt:     time.Now().UTC(),
 	}
 
@@ -152,9 +179,17 @@ func TestExpenseManager_Create_InvalidInput(t *testing.T) {
 		},
 	}
 
-	em := NewExpenseManager(repo)
+	em := NewExpenseManager(
+		repo,
+		&expenseCategoryRepoMock{},
+		&accountRepoMock{
+			getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+				return &domain.Account{Uuid: accountUuid}, nil
+			},
+		},
+	)
 
-	expense, err := em.Create(ctx, in)
+	expense, err := em.Create(ctx, accountUuid, in)
 	if !errors.Is(err, domain.ErrExpenseNameRequired) {
 		t.Fatalf("Create() error = %v, want %v", err, domain.ErrExpenseNameRequired)
 	}
@@ -162,7 +197,7 @@ func TestExpenseManager_Create_InvalidInput(t *testing.T) {
 		t.Fatalf("Create() expense = %+v, want nil", expense)
 	}
 	if saveCalled {
-		t.Fatal("repo.Save was called for invalid input")
+		t.Fatal("accountRepo.Save was called for invalid input")
 	}
 }
 
@@ -187,9 +222,9 @@ func TestExpenseManager_GetByUuid_Success(t *testing.T) {
 		},
 	}
 
-	em := NewExpenseManager(repo)
+	em := newExpenseManagerForTest(repo)
 
-	gotExpense, err := em.GetByUuid(ctx, expenseUuid)
+	gotExpense, err := em.GetByUuid(ctx, wantExpense.AccountUuid, expenseUuid)
 	if err != nil {
 		t.Fatalf("GetByUuid() error = %v", err)
 	}
@@ -218,9 +253,9 @@ func TestExpenseManager_GetByUuid_RepoError(t *testing.T) {
 		},
 	}
 
-	em := NewExpenseManager(repo)
+	em := newExpenseManagerForTest(repo)
 
-	gotExpense, err := em.GetByUuid(ctx, expenseUuid)
+	gotExpense, err := em.GetByUuid(ctx, uuid.New(), expenseUuid)
 	if !errors.Is(err, wantErr) {
 		t.Fatalf("GetByUuid() error = %v, want %v", err, wantErr)
 	}
@@ -261,7 +296,7 @@ func TestExpenseManager_FindByFilter_Success(t *testing.T) {
 		},
 	}
 
-	em := NewExpenseManager(repo)
+	em := newExpenseManagerForTest(repo)
 
 	gotExpenses, err := em.FindByFilter(ctx, filter, page)
 	if err != nil {
@@ -307,7 +342,7 @@ func TestExpenseManager_FindByFilter_RepoError(t *testing.T) {
 		},
 	}
 
-	em := NewExpenseManager(repo)
+	em := newExpenseManagerForTest(repo)
 
 	gotExpenses, err := em.FindByFilter(ctx, filter, page)
 	if !errors.Is(err, wantErr) {
@@ -328,34 +363,32 @@ func TestExpenseManager_Delete_Success(t *testing.T) {
 	}
 
 	var gotCtx context.Context
-	var gotAccountUuid uuid.UUID
 	var gotExpenseUuid uuid.UUID
 	deleteCalled := false
 
 	repo := &expenseRepoMock{
-		deleteFn: func(ctx context.Context, inAccountUuid uuid.UUID, inExpenseUuid uuid.UUID) error {
+		getByUuidFn: func(ctx context.Context, inExpenseUuid uuid.UUID) (*domain.Expense, error) {
+			return expense, nil
+		},
+		deleteFn: func(ctx context.Context, inExpenseUuid uuid.UUID) error {
 			deleteCalled = true
 			gotCtx = ctx
-			gotAccountUuid = inAccountUuid
 			gotExpenseUuid = inExpenseUuid
 			return nil
 		},
 	}
 
-	em := NewExpenseManager(repo)
+	em := newExpenseManagerForTest(repo)
 
-	err := em.Delete(ctx, expense)
+	err := em.Delete(ctx, accountUuid, expenseUuid)
 	if err != nil {
 		t.Fatalf("Delete() error = %v, want nil", err)
 	}
 	if !deleteCalled {
-		t.Fatal("repo.Delete was not called")
+		t.Fatal("accountRepo.Delete was not called")
 	}
 	if gotCtx != ctx {
 		t.Errorf("ctx passed to Delete differs from input ctx")
-	}
-	if gotAccountUuid != accountUuid {
-		t.Errorf("account uuid passed to Delete = %v, want %v", gotAccountUuid, accountUuid)
 	}
 	if gotExpenseUuid != expenseUuid {
 		t.Errorf("expense uuid passed to Delete = %v, want %v", gotExpenseUuid, expenseUuid)
@@ -373,14 +406,17 @@ func TestExpenseManager_Delete_RepoError(t *testing.T) {
 	wantErr := errors.New("delete failed")
 
 	repo := &expenseRepoMock{
-		deleteFn: func(ctx context.Context, inAccountUuid uuid.UUID, inExpenseUuid uuid.UUID) error {
+		getByUuidFn: func(ctx context.Context, inExpenseUuid uuid.UUID) (*domain.Expense, error) {
+			return expense, nil
+		},
+		deleteFn: func(ctx context.Context, inExpenseUuid uuid.UUID) error {
 			return wantErr
 		},
 	}
 
-	em := NewExpenseManager(repo)
+	em := newExpenseManagerForTest(repo)
 
-	err := em.Delete(ctx, expense)
+	err := em.Delete(ctx, accountUuid, expenseUuid)
 	if !errors.Is(err, wantErr) {
 		t.Fatalf("Delete() error = %v, want %v", err, wantErr)
 	}

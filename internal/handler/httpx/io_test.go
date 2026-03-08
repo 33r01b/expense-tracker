@@ -166,7 +166,7 @@ func TestParseUUIDFromURLParam(t *testing.T) {
 			}
 			rec := httptest.NewRecorder()
 
-			parsed, ok := ParseUUIDFromURLParam(rec, req, tt.key)
+			parsed, ok := ParseUuidFromURLParam(rec, req, tt.key)
 
 			if ok != tt.wantOK {
 				t.Fatalf("ok = %v, want %v", ok, tt.wantOK)
