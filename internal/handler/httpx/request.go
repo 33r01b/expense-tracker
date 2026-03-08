@@ -23,6 +23,11 @@ type CreateExpenseCategoryRequest struct {
 	Description string `json:"description"`
 }
 
+type UpdateExpenseCategoryRequest struct {
+	Name        *string `json:"name" validate:"omitempty,min=1"`
+	Description *string `json:"description"`
+}
+
 type CreateExpenseRequest struct {
 	Amount       int64      `json:"amount" validate:"gt=0"`
 	Name         string     `json:"name" validate:"required"`

@@ -2,8 +2,8 @@ package service
 
 import (
 	"33r01b/expense-tracker/internal/domain"
-	"33r01b/expense-tracker/internal/types"
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -27,8 +27,8 @@ type CreateExpenseCategoryInput struct {
 }
 
 type UpdateExpenseCategoryInput struct {
-	Name        types.OptionalNullable[string]
-	Description types.OptionalNullable[string]
+	Name        *string
+	Description *string
 }
 
 func NewExpenseCategoryManager(
@@ -61,7 +61,38 @@ func (cm *ExpenseCategoryManager) Create(
 	return c, nil
 }
 
-// TODO add partial update method
+func (cm *ExpenseCategoryManager) Update(
+	ctx context.Context,
+	accountUuid uuid.UUID,
+	categoryUuid uuid.UUID,
+	in UpdateExpenseCategoryInput,
+) (*domain.ExpenseCategory, error) {
+	c, err := cm.categoryRepo.GetByUuid(ctx, categoryUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	if accountUuid != c.AccountUuid {
+		return nil, domain.ErrForbidden
+	}
+
+	if in.Name != nil {
+		c.Name = *in.Name
+	}
+
+	if in.Description != nil {
+		c.Description = *in.Description
+	}
+
+	c.UpdatedAt = time.Now().UTC().Truncate(time.Microsecond)
+
+	err = cm.categoryRepo.Update(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+
+	return c, nil
+}
 
 func (cm *ExpenseCategoryManager) GetByUuid(
 	ctx context.Context,

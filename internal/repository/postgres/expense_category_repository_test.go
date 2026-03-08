@@ -154,6 +154,83 @@ func TestExpenseCategoryRepository_GetByUuid(t *testing.T) {
 	})
 }
 
+func TestExpenseCategoryRepository_Update(t *testing.T) {
+	accountRepo, pool := setupTest(t)
+	repo := postgres.NewExpenseCategoryRepository(pool)
+	ctx := context.Background()
+
+	account := createTestAccount(t, accountRepo, pool)
+
+	t.Run("updates existing category", func(t *testing.T) {
+		now := time.Now().UTC().Truncate(time.Microsecond)
+		category := domain.ExpenseCategory{
+			Uuid:        uuid.New(),
+			Name:        "Old",
+			Description: "Old description",
+			AccountUuid: account.Uuid,
+			CreatedAt:   now.Add(-1 * time.Hour),
+			UpdatedAt:   now.Add(-1 * time.Hour),
+		}
+		t.Cleanup(func() { cleanupExpenseCategory(t, pool, category.Uuid) })
+
+		if err := repo.Save(ctx, &category); err != nil {
+			t.Fatalf("Save() error = %v", err)
+		}
+
+		category.Name = "New"
+		category.Description = "New description"
+		category.UpdatedAt = time.Now().UTC().Truncate(time.Microsecond)
+
+		if err := repo.Update(ctx, &category); err != nil {
+			t.Fatalf("Update() error = %v", err)
+		}
+
+		got, err := repo.GetByUuid(ctx, category.Uuid)
+		if err != nil {
+			t.Fatalf("GetByUuid() error = %v", err)
+		}
+		if got.Name != category.Name {
+			t.Errorf("Name = %q, want %q", got.Name, category.Name)
+		}
+		if got.Description != category.Description {
+			t.Errorf("Description = %q, want %q", got.Description, category.Description)
+		}
+		if !got.UpdatedAt.Equal(category.UpdatedAt) {
+			t.Errorf("UpdatedAt = %v, want %v", got.UpdatedAt, category.UpdatedAt)
+		}
+	})
+
+	t.Run("returns error when context is canceled", func(t *testing.T) {
+		cancelCtx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		err := repo.Update(cancelCtx, &domain.ExpenseCategory{
+			Uuid:        uuid.New(),
+			Name:        "Name",
+			Description: "Description",
+			UpdatedAt:   time.Now().UTC().Truncate(time.Microsecond),
+		})
+		if err == nil {
+			t.Fatal("Update() error = nil, want context canceled")
+		}
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("Update() error = %v, want %v", err, context.Canceled)
+		}
+	})
+
+	t.Run("does nothing when category does not exist", func(t *testing.T) {
+		err := repo.Update(ctx, &domain.ExpenseCategory{
+			Uuid:        uuid.New(),
+			Name:        "Name",
+			Description: "Description",
+			UpdatedAt:   time.Now().UTC().Truncate(time.Microsecond),
+		})
+		if err != nil {
+			t.Fatalf("Update() error = %v, want nil", err)
+		}
+	})
+}
+
 func TestExpenseCategoryRepository_FindByAccount(t *testing.T) {
 	accountRepo, pool := setupTest(t)
 	repo := postgres.NewExpenseCategoryRepository(pool)

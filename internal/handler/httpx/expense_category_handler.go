@@ -102,6 +102,58 @@ func (eh *ExpenseCategoryHandler) Get(w http.ResponseWriter, r *http.Request) {
 	WriteSuccess(w, http.StatusCreated, NewExpenseCategoryResponse(c))
 }
 
+func (eh *ExpenseCategoryHandler) Update(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	accountUuid, ok := ParseAccountUuidFromContext(ctx)
+	if !ok {
+		WriteError(w, UnauthorizedError(http.StatusText(http.StatusUnauthorized), nil))
+		return
+	}
+
+	categoryUuid, ok := ParseUuidFromURLParam(w, r, "categoryUuid")
+	if !ok {
+		return
+	}
+
+	var req UpdateExpenseCategoryRequest
+	if !DecodeJSON(w, r, &req) {
+		return
+	}
+
+	if req.Name != nil {
+		trimmedName := strings.TrimSpace(*req.Name)
+		req.Name = &trimmedName
+	}
+
+	if err := eh.validator.Struct(req); err != nil {
+		WriteValidationErrors(w, err)
+		return
+	}
+
+	c, err := eh.categoryManager.Update(ctx, accountUuid, categoryUuid, service.UpdateExpenseCategoryInput{
+		Name:        req.Name,
+		Description: req.Description,
+	})
+	if err != nil {
+		var notFoundErr domain.ExpenseCategoryNotFoundError
+		switch {
+		case errors.As(err, &notFoundErr):
+			WriteError(w, NotFoundError("expense category not found"))
+			return
+		case errors.Is(err, domain.ErrForbidden):
+			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
+			return
+		default:
+			slog.ErrorContext(ctx, fmt.Sprintf("failed to update expense category: %v", err))
+			WriteError(w, InternalError())
+			return
+		}
+	}
+
+	WriteSuccess(w, http.StatusOK, NewExpenseCategoryResponse(c))
+}
+
 func (eh *ExpenseCategoryHandler) FindByAccount(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 

@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 )
 
@@ -63,20 +62,6 @@ func withAccountUUIDCtx(req *http.Request, uid uuid.UUID) *http.Request {
 
 func withInvalidAccountUUIDCtx(req *http.Request) *http.Request {
 	ctx := context.WithValue(req.Context(), securityauth.AccountUuidContextKey, "not-a-uuid")
-	return req.WithContext(ctx)
-}
-
-func withAccountUUIDURLParam(req *http.Request, uid uuid.UUID) *http.Request {
-	routeCtx := chi.NewRouteContext()
-	routeCtx.URLParams.Add("accountUuid", uid.String())
-	ctx := context.WithValue(req.Context(), chi.RouteCtxKey, routeCtx)
-	return req.WithContext(ctx)
-}
-
-func withRawAccountUUIDURLParam(req *http.Request, raw string) *http.Request {
-	routeCtx := chi.NewRouteContext()
-	routeCtx.URLParams.Add("accountUuid", raw)
-	ctx := context.WithValue(req.Context(), chi.RouteCtxKey, routeCtx)
 	return req.WithContext(ctx)
 }
 

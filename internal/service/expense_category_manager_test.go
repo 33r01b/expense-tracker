@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -50,6 +51,217 @@ func (m *expenseCategoryRepoMock) Delete(ctx context.Context, categoryUuid uuid.
 		return m.deleteFn(ctx, categoryUuid)
 	}
 	return nil
+}
+
+func TestExpenseCategoryManager_Update_Success(t *testing.T) {
+	ctx := context.Background()
+	accountUuid := uuid.New()
+	categoryUuid := uuid.New()
+	oldUpdatedAt := time.Now().UTC().Add(-1 * time.Hour).Truncate(time.Microsecond)
+	name := "Updated name"
+	description := "Updated description"
+
+	category := &domain.ExpenseCategory{
+		Uuid:        categoryUuid,
+		Name:        "Old name",
+		Description: "Old description",
+		AccountUuid: accountUuid,
+		UpdatedAt:   oldUpdatedAt,
+	}
+
+	var gotCtx context.Context
+	var updatedCategory *domain.ExpenseCategory
+	repo := &expenseCategoryRepoMock{
+		getByUuidFn: func(ctx context.Context, inCategoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+			if inCategoryUuid != categoryUuid {
+				t.Fatalf("category uuid passed to GetByUuid = %v, want %v", inCategoryUuid, categoryUuid)
+			}
+			return category, nil
+		},
+		updateFn: func(ctx context.Context, inCategory *domain.ExpenseCategory) error {
+			gotCtx = ctx
+			updatedCategory = inCategory
+			return nil
+		},
+	}
+
+	cm := NewExpenseCategoryManager(repo, &accountRepoMock{})
+
+	beforeUpdate := time.Now().UTC().Truncate(time.Microsecond)
+	gotCategory, err := cm.Update(ctx, accountUuid, categoryUuid, UpdateExpenseCategoryInput{
+		Name:        &name,
+		Description: &description,
+	})
+	afterUpdate := time.Now().UTC().Truncate(time.Microsecond)
+	if err != nil {
+		t.Fatalf("Update() error = %v", err)
+	}
+	if gotCategory == nil {
+		t.Fatal("Update() returned nil category")
+	}
+	if gotCategory != category {
+		t.Fatal("Update() should return the category pointer from repository")
+	}
+	if updatedCategory == nil {
+		t.Fatal("categoryRepo.Update was not called")
+	}
+	if gotCtx != ctx {
+		t.Errorf("ctx passed to Update differs from input ctx")
+	}
+	if gotCategory.Name != name {
+		t.Errorf("Name = %q, want %q", gotCategory.Name, name)
+	}
+	if gotCategory.Description != description {
+		t.Errorf("Description = %q, want %q", gotCategory.Description, description)
+	}
+	if !gotCategory.UpdatedAt.After(oldUpdatedAt) {
+		t.Errorf("UpdatedAt = %v, want after %v", gotCategory.UpdatedAt, oldUpdatedAt)
+	}
+	if gotCategory.UpdatedAt.Before(beforeUpdate) || gotCategory.UpdatedAt.After(afterUpdate) {
+		t.Errorf("UpdatedAt = %v, want between %v and %v", gotCategory.UpdatedAt, beforeUpdate, afterUpdate)
+	}
+}
+
+func TestExpenseCategoryManager_Update_Partial(t *testing.T) {
+	ctx := context.Background()
+	accountUuid := uuid.New()
+	categoryUuid := uuid.New()
+	oldUpdatedAt := time.Now().UTC().Add(-1 * time.Hour).Truncate(time.Microsecond)
+	newName := "New name only"
+	oldDescription := "Keep this description"
+
+	category := &domain.ExpenseCategory{
+		Uuid:        categoryUuid,
+		Name:        "Old name",
+		Description: oldDescription,
+		AccountUuid: accountUuid,
+		UpdatedAt:   oldUpdatedAt,
+	}
+
+	updateCalled := false
+	repo := &expenseCategoryRepoMock{
+		getByUuidFn: func(ctx context.Context, inCategoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+			return category, nil
+		},
+		updateFn: func(ctx context.Context, inCategory *domain.ExpenseCategory) error {
+			updateCalled = true
+			return nil
+		},
+	}
+
+	cm := NewExpenseCategoryManager(repo, &accountRepoMock{})
+
+	gotCategory, err := cm.Update(ctx, accountUuid, categoryUuid, UpdateExpenseCategoryInput{
+		Name:        &newName,
+		Description: nil,
+	})
+	if err != nil {
+		t.Fatalf("Update() error = %v", err)
+	}
+	if !updateCalled {
+		t.Fatal("categoryRepo.Update was not called")
+	}
+	if gotCategory == nil {
+		t.Fatal("Update() returned nil category")
+	}
+	if gotCategory.Name != newName {
+		t.Errorf("Name = %q, want %q", gotCategory.Name, newName)
+	}
+	if gotCategory.Description != oldDescription {
+		t.Errorf("Description = %q, want %q", gotCategory.Description, oldDescription)
+	}
+	if !gotCategory.UpdatedAt.After(oldUpdatedAt) {
+		t.Errorf("UpdatedAt = %v, want after %v", gotCategory.UpdatedAt, oldUpdatedAt)
+	}
+}
+
+func TestExpenseCategoryManager_Update_Forbidden(t *testing.T) {
+	ctx := context.Background()
+	accountUuid := uuid.New()
+	otherAccountUuid := uuid.New()
+	categoryUuid := uuid.New()
+	name := "Updated name"
+
+	updateCalled := false
+	repo := &expenseCategoryRepoMock{
+		getByUuidFn: func(ctx context.Context, inCategoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+			return &domain.ExpenseCategory{
+				Uuid:        categoryUuid,
+				AccountUuid: otherAccountUuid,
+			}, nil
+		},
+		updateFn: func(ctx context.Context, category *domain.ExpenseCategory) error {
+			updateCalled = true
+			return nil
+		},
+	}
+
+	cm := NewExpenseCategoryManager(repo, &accountRepoMock{})
+
+	gotCategory, err := cm.Update(ctx, accountUuid, categoryUuid, UpdateExpenseCategoryInput{Name: &name})
+	if !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("Update() error = %v, want %v", err, domain.ErrForbidden)
+	}
+	if gotCategory != nil {
+		t.Fatalf("Update() category = %+v, want nil", gotCategory)
+	}
+	if updateCalled {
+		t.Fatal("categoryRepo.Update should not be called when account is forbidden")
+	}
+}
+
+func TestExpenseCategoryManager_Update_GetByUuidError(t *testing.T) {
+	ctx := context.Background()
+	accountUuid := uuid.New()
+	categoryUuid := uuid.New()
+	name := "Updated name"
+	wantErr := domain.NewExpenseCategoryNotFoundErrorByUuid(categoryUuid)
+
+	repo := &expenseCategoryRepoMock{
+		getByUuidFn: func(ctx context.Context, inCategoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+			return nil, wantErr
+		},
+	}
+
+	cm := NewExpenseCategoryManager(repo, &accountRepoMock{})
+
+	gotCategory, err := cm.Update(ctx, accountUuid, categoryUuid, UpdateExpenseCategoryInput{Name: &name})
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("Update() error = %v, want %v", err, wantErr)
+	}
+	if gotCategory != nil {
+		t.Fatalf("Update() category = %+v, want nil", gotCategory)
+	}
+}
+
+func TestExpenseCategoryManager_Update_RepoError(t *testing.T) {
+	ctx := context.Background()
+	accountUuid := uuid.New()
+	categoryUuid := uuid.New()
+	name := "Updated name"
+	wantErr := errors.New("update failed")
+
+	repo := &expenseCategoryRepoMock{
+		getByUuidFn: func(ctx context.Context, inCategoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+			return &domain.ExpenseCategory{
+				Uuid:        categoryUuid,
+				AccountUuid: accountUuid,
+			}, nil
+		},
+		updateFn: func(ctx context.Context, inCategory *domain.ExpenseCategory) error {
+			return wantErr
+		},
+	}
+
+	cm := NewExpenseCategoryManager(repo, &accountRepoMock{})
+
+	gotCategory, err := cm.Update(ctx, accountUuid, categoryUuid, UpdateExpenseCategoryInput{Name: &name})
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("Update() error = %v, want %v", err, wantErr)
+	}
+	if gotCategory != nil {
+		t.Fatalf("Update() category = %+v, want nil", gotCategory)
+	}
 }
 
 func TestExpenseCategoryManager_CreateCategory_Success(t *testing.T) {

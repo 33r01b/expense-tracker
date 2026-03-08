@@ -51,6 +51,7 @@ func NewRouter(
 		r.Use(AuthMiddleware(securityManager))
 
 		r.Post("/", categoryHandler.Create)
+		r.Patch("/{categoryUuid}", categoryHandler.Update)
 		r.Get("/", categoryHandler.FindByAccount)
 		r.Get("/{categoryUuid}", categoryHandler.Get)
 		r.Delete("/{categoryUuid}", categoryHandler.Delete)
