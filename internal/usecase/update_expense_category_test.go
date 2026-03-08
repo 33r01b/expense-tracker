@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security"
 	"context"
 	"errors"
 	"testing"
@@ -200,8 +201,8 @@ func TestUpdateExpenseCategory_Execute_Forbidden(t *testing.T) {
 	uc := NewUpdateExpenseCategory(writer, reader, nil)
 
 	gotCategory, err := uc.Execute(ctx, UpdateExpenseCategoryInput{AccountUuid: accountUuid, CategoryUuid: categoryUuid, Name: &name})
-	if !errors.Is(err, domain.ErrForbidden) {
-		t.Fatalf("Execute() error = %v, want %v", err, domain.ErrForbidden)
+	if !errors.Is(err, security.ErrForbidden) {
+		t.Fatalf("Execute() error = %v, want %v", err, security.ErrForbidden)
 	}
 	if gotCategory != nil {
 		t.Fatalf("Execute() category = %+v, want nil", gotCategory)

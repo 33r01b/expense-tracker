@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security"
 	"context"
 	"errors"
 	"testing"
@@ -130,8 +131,8 @@ func TestDeleteExpense_Execute_Forbidden(t *testing.T) {
 	uc := NewDeleteExpense(reader, writer)
 
 	err := uc.Execute(ctx, accountUuid, expenseUuid)
-	if !errors.Is(err, domain.ErrForbidden) {
-		t.Fatalf("Execute() error = %v, want %v", err, domain.ErrForbidden)
+	if !errors.Is(err, security.ErrForbidden) {
+		t.Fatalf("Execute() error = %v, want %v", err, security.ErrForbidden)
 	}
 	if deleteCalled {
 		t.Fatal("expenseWriter.Delete should not be called when account is forbidden")

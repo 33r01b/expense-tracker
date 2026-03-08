@@ -2,6 +2,7 @@ package query
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security"
 	"context"
 
 	"github.com/google/uuid"
@@ -26,7 +27,7 @@ func (q *GetExpenseCategoryByUuid) Execute(
 	}
 
 	if accountUuid != c.AccountUuid {
-		return nil, domain.ErrForbidden
+		return nil, security.ErrForbidden
 	}
 
 	return c, nil

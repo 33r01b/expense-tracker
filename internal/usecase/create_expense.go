@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security"
 	"context"
 	"time"
 
@@ -48,7 +49,7 @@ func (u *CreateExpense) Execute(ctx context.Context, in CreateExpenseInput) (*do
 		}
 
 		if a.Uuid != c.AccountUuid {
-			return nil, domain.ErrForbidden
+			return nil, security.ErrForbidden
 		}
 	}
 

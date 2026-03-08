@@ -3,6 +3,7 @@ package httpx
 import (
 	"33r01b/expense-tracker/internal/domain"
 	"33r01b/expense-tracker/internal/query"
+	"33r01b/expense-tracker/internal/security"
 	"33r01b/expense-tracker/internal/usecase"
 	"errors"
 	"fmt"
@@ -123,7 +124,7 @@ func (h *ExpenseCategoryHandler) Update(w http.ResponseWriter, r *http.Request) 
 		case errors.As(err, &notFoundErr):
 			WriteError(w, NotFoundError("expense category not found"))
 			return
-		case errors.Is(err, domain.ErrForbidden):
+		case errors.Is(err, security.ErrForbidden):
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 			return
 		default:
@@ -157,7 +158,7 @@ func (h *ExpenseCategoryHandler) Get(w http.ResponseWriter, r *http.Request) {
 		case errors.As(err, &notFoundErr):
 			WriteError(w, NotFoundError("expense category not found"))
 			return
-		case errors.Is(err, domain.ErrForbidden):
+		case errors.Is(err, security.ErrForbidden):
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 			return
 		default:
@@ -210,7 +211,7 @@ func (h *ExpenseCategoryHandler) Delete(w http.ResponseWriter, r *http.Request) 
 		case errors.As(err, &notFoundErr):
 			WriteError(w, NotFoundError("expense category not found"))
 			return
-		case errors.Is(err, domain.ErrForbidden):
+		case errors.Is(err, security.ErrForbidden):
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 			return
 		default:

@@ -1,7 +1,7 @@
 package usecase
 
 import (
-	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security"
 	"context"
 
 	"github.com/google/uuid"
@@ -23,7 +23,7 @@ func (u *DeleteExpense) Execute(ctx context.Context, accountUuid uuid.UUID, expe
 	}
 
 	if accountUuid != e.AccountUuid {
-		return domain.ErrForbidden
+		return security.ErrForbidden
 	}
 
 	return u.expenseWriter.Delete(ctx, e.Uuid)

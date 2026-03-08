@@ -2,6 +2,7 @@ package query
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security"
 	"context"
 	"errors"
 	"testing"
@@ -104,8 +105,8 @@ func TestGetExpenseByUuid_Execute_Forbidden(t *testing.T) {
 	q := NewGetExpenseByUuid(reader)
 
 	gotExpense, err := q.Execute(ctx, accountUuid, expenseUuid)
-	if !errors.Is(err, domain.ErrForbidden) {
-		t.Fatalf("Execute() error = %v, want %v", err, domain.ErrForbidden)
+	if !errors.Is(err, security.ErrForbidden) {
+		t.Fatalf("Execute() error = %v, want %v", err, security.ErrForbidden)
 	}
 	if gotExpense != nil {
 		t.Fatalf("Execute() expense = %+v, want nil", gotExpense)

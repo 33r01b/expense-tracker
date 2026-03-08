@@ -2,12 +2,12 @@ package app
 
 import (
 	"33r01b/expense-tracker/internal/config"
-	"33r01b/expense-tracker/internal/handler/httpx"
 	"33r01b/expense-tracker/internal/platform/db"
 	"33r01b/expense-tracker/internal/platform/httpserver"
 	"33r01b/expense-tracker/internal/query"
 	"33r01b/expense-tracker/internal/repository/postgres"
 	"33r01b/expense-tracker/internal/security"
+	"33r01b/expense-tracker/internal/transport/httpx"
 	"33r01b/expense-tracker/internal/usecase"
 	"context"
 	"errors"

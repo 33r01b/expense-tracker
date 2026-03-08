@@ -1,7 +1,7 @@
 package usecase
 
 import (
-	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security"
 	"context"
 
 	"github.com/google/uuid"
@@ -29,7 +29,7 @@ func (u *DeleteExpenseCategory) Execute(ctx context.Context, accountUuid uuid.UU
 	}
 
 	if accountUuid != c.AccountUuid {
-		return domain.ErrForbidden
+		return security.ErrForbidden
 	}
 
 	return u.categoryWriter.Delete(ctx, c.Uuid)

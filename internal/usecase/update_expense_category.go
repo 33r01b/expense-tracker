@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/security"
 	"context"
 	"time"
 
@@ -43,7 +44,7 @@ func (u *UpdateExpenseCategory) Execute(
 	}
 
 	if in.AccountUuid != c.AccountUuid {
-		return nil, domain.ErrForbidden
+		return nil, security.ErrForbidden
 	}
 
 	if in.Name != nil {
