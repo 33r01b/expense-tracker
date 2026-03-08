@@ -3,9 +3,10 @@ package httpx
 import (
 	"33r01b/expense-tracker/internal/config"
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/query"
 	"33r01b/expense-tracker/internal/security"
 	securityauth "33r01b/expense-tracker/internal/security/auth"
-	"33r01b/expense-tracker/internal/service"
+	"33r01b/expense-tracker/internal/usecase"
 	"context"
 	"encoding/json"
 	"errors"
@@ -50,9 +51,10 @@ func newTestAccountHandler(repo *accountRepoMock) *AccountHandler {
 		JWTSecretKey: "test-secret",
 		JWTLifetime:  15 * time.Minute,
 	})
-	am := service.NewAccountManager(repo, sm)
+	createAccountUseCase := usecase.NewCreateAccount(repo, sm)
+	getAccountByUuidQuery := query.NewGetAccountByUuid(repo)
 
-	return NewAccountHandler(am, sm, NewValidator())
+	return NewAccountHandler(createAccountUseCase, getAccountByUuidQuery, sm, NewValidator())
 }
 
 func withAccountUUIDCtx(req *http.Request, uid uuid.UUID) *http.Request {

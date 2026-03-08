@@ -96,6 +96,26 @@ func TestAppShutdown(t *testing.T) {
 		}
 	})
 
+	t.Run("graceful shutdown returns server error and calls stop", func(t *testing.T) {
+		var stopCalled atomic.Bool
+		wantErr := errors.New("shutdown failed")
+		a := newTestApp(
+			&mockServer{shutdownErr: wantErr},
+			func() { stopCalled.Store(true) },
+			0,
+			100*time.Millisecond,
+			20*time.Millisecond,
+		)
+
+		err := a.Shutdown()
+		if !errors.Is(err, wantErr) {
+			t.Fatalf("Shutdown() error = %v, want %v", err, wantErr)
+		}
+		if !stopCalled.Load() {
+			t.Fatal("cancelOngoingCtx must be called")
+		}
+	})
+
 	t.Run("timeout path returns nil after hard period and calls stop", func(t *testing.T) {
 		var stopCalled atomic.Bool
 		a := newTestApp(

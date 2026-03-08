@@ -3,9 +3,9 @@ package httpx
 import (
 	"33r01b/expense-tracker/internal/config"
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/query"
 	"33r01b/expense-tracker/internal/security"
 	"33r01b/expense-tracker/internal/security/password"
-	"33r01b/expense-tracker/internal/service"
 	"context"
 	"encoding/json"
 	"errors"
@@ -43,7 +43,7 @@ func newTestAuthHandler(repo *authAccountRepoMock) *AuthHandler {
 		JWTLifetime:  15 * time.Minute,
 	}
 	sm := security.NewManager(cfg)
-	return NewAuthHandler(service.NewAccountManager(repo, sm), sm, NewValidator())
+	return NewAuthHandler(query.NewGetAccountByEmail(repo), sm, NewValidator())
 }
 
 func TestAuthHandler_Login(t *testing.T) {

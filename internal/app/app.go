@@ -5,9 +5,10 @@ import (
 	"33r01b/expense-tracker/internal/handler/httpx"
 	"33r01b/expense-tracker/internal/platform/db"
 	"33r01b/expense-tracker/internal/platform/httpserver"
+	"33r01b/expense-tracker/internal/query"
 	"33r01b/expense-tracker/internal/repository/postgres"
 	"33r01b/expense-tracker/internal/security"
-	"33r01b/expense-tracker/internal/service"
+	"33r01b/expense-tracker/internal/usecase"
 	"context"
 	"errors"
 	"log"
@@ -42,11 +43,20 @@ func New(cfg *config.Config) (*App, error) {
 
 	securityManager := security.NewManager(&cfg.Security)
 	accountRepo := postgres.NewAccountRepository(pool)
-	accountManager := service.NewAccountManager(accountRepo, securityManager)
+	createAccountUseCase := usecase.NewCreateAccount(accountRepo, securityManager)
+	getAccountByEmailQuery := query.NewGetAccountByEmail(accountRepo)
+	getAccountByUuidQuery := query.NewGetAccountByUuid(accountRepo)
 	categoryRepo := postgres.NewExpenseCategoryRepository(pool)
-	categoryManager := service.NewExpenseCategoryManager(categoryRepo, accountRepo)
+	createExpenseCategoryUseCase := usecase.NewCreateExpenseCategory(categoryRepo, accountRepo)
+	updateExpenseCategoryUseCase := usecase.NewUpdateExpenseCategory(categoryRepo, categoryRepo, accountRepo)
+	deleteExpenseCategoryUseCase := usecase.NewDeleteExpenseCategory(categoryRepo, categoryRepo)
+	getExpenseCategoryByUuidQuery := query.NewGetExpenseCategoryByUuid(categoryRepo)
+	findExpenseCategoryByAccountQuery := query.NewFindExpenseCategoryByAccount(categoryRepo)
 	expenseRepo := postgres.NewExpenseRepository(pool)
-	expenseManager := service.NewExpenseManager(expenseRepo, categoryRepo, accountRepo)
+	createExpenseUseCase := usecase.NewCreateExpense(expenseRepo, categoryRepo, accountRepo)
+	deleteExpenseUseCase := usecase.NewDeleteExpense(expenseRepo, expenseRepo)
+	getExpenseByUuidQuery := query.NewGetExpenseByUuid(expenseRepo)
+	findExpenseByFilterQuery := query.NewFindExpenseByFilter(expenseRepo)
 	validator := httpx.NewValidator()
 
 	a := &App{
@@ -59,10 +69,23 @@ func New(cfg *config.Config) (*App, error) {
 		&cfg.Api,
 		securityManager,
 		httpx.NewMonitorHandler(&a.isShuttingDown),
-		httpx.NewAuthHandler(accountManager, securityManager, validator),
-		httpx.NewAccountHandler(accountManager, securityManager, validator),
-		httpx.NewExpenseCategoryHandler(categoryManager, validator),
-		httpx.NewExpenseHandler(expenseManager, accountManager, categoryManager, validator),
+		httpx.NewAuthHandler(getAccountByEmailQuery, securityManager, validator),
+		httpx.NewAccountHandler(createAccountUseCase, getAccountByUuidQuery, securityManager, validator),
+		httpx.NewExpenseCategoryHandler(
+			createExpenseCategoryUseCase,
+			updateExpenseCategoryUseCase,
+			deleteExpenseCategoryUseCase,
+			getExpenseCategoryByUuidQuery,
+			findExpenseCategoryByAccountQuery,
+			validator,
+		),
+		httpx.NewExpenseHandler(
+			createExpenseUseCase,
+			deleteExpenseUseCase,
+			getExpenseByUuidQuery,
+			findExpenseByFilterQuery,
+			validator,
+		),
 	)
 
 	a.server = httpserver.New(ongoingCtx, &cfg.Api, r)

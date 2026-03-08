@@ -2,8 +2,9 @@ package httpx
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/query"
 	"33r01b/expense-tracker/internal/security/auth"
-	"33r01b/expense-tracker/internal/service"
+	"33r01b/expense-tracker/internal/usecase"
 	"context"
 	"encoding/json"
 	"errors"
@@ -83,8 +84,18 @@ func newExpenseCategoryHandlerForTest(
 	accountRepo *expenseCategoryAccountRepoMock,
 	categoryRepo *expenseCategoryRepoMock,
 ) *ExpenseCategoryHandler {
+	createUseCase := usecase.NewCreateExpenseCategory(categoryRepo, accountRepo)
+	updateUseCase := usecase.NewUpdateExpenseCategory(categoryRepo, categoryRepo, accountRepo)
+	deleteUseCase := usecase.NewDeleteExpenseCategory(categoryRepo, categoryRepo)
+	getByUuidQuery := query.NewGetExpenseCategoryByUuid(categoryRepo)
+	listByAccountQuery := query.NewFindExpenseCategoryByAccount(categoryRepo)
+
 	return NewExpenseCategoryHandler(
-		service.NewExpenseCategoryManager(categoryRepo, accountRepo),
+		createUseCase,
+		updateUseCase,
+		deleteUseCase,
+		getByUuidQuery,
+		listByAccountQuery,
 		NewValidator(),
 	)
 }

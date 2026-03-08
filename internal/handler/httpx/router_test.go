@@ -3,8 +3,9 @@ package httpx
 import (
 	"33r01b/expense-tracker/internal/config"
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/query"
 	"33r01b/expense-tracker/internal/security"
-	"33r01b/expense-tracker/internal/service"
+	"33r01b/expense-tracker/internal/usecase"
 	"context"
 	"errors"
 	"net/http"
@@ -32,22 +33,37 @@ func newRouterForTest(t *testing.T, handlerTimeout time.Duration, repo *accountR
 	}
 
 	sm := security.NewManager(&cfg.Security)
-	am := service.NewAccountManager(repo, sm)
-	cm := service.NewExpenseCategoryManager(&expenseCategoryRepoMock{}, repo)
-	em := service.NewExpenseManager(&routerExpenseRepoMock{}, &expenseCategoryRepoMock{}, repo)
+	cau := usecase.NewCreateAccount(repo, sm)
+	gae := query.NewGetAccountByEmail(repo)
+	gaq := query.NewGetAccountByUuid(repo)
+	categoryRepo := &expenseCategoryRepoMock{}
+	cec := usecase.NewCreateExpenseCategory(categoryRepo, repo)
+	uec := usecase.NewUpdateExpenseCategory(categoryRepo, categoryRepo, repo)
+	dec := usecase.NewDeleteExpenseCategory(categoryRepo, categoryRepo)
+	gecq := query.NewGetExpenseCategoryByUuid(categoryRepo)
+	lecaq := query.NewFindExpenseCategoryByAccount(categoryRepo)
+	expenseRepo := &routerExpenseRepoMock{}
+	ce := usecase.NewCreateExpense(expenseRepo, categoryRepo, repo)
+	de := usecase.NewDeleteExpense(expenseRepo, expenseRepo)
+	ge := query.NewGetExpenseByUuid(expenseRepo)
+	lfe := query.NewFindExpenseByFilter(expenseRepo)
 	validator := NewValidator()
 
 	return NewRouter(
 		&cfg.Api,
 		sm,
 		NewMonitorHandler(isShuttingDown),
-		NewAuthHandler(am, sm, validator),
-		NewAccountHandler(am, sm, validator),
+		NewAuthHandler(gae, sm, validator),
+		NewAccountHandler(cau, gaq, sm, validator),
 		NewExpenseCategoryHandler(
-			cm,
+			cec,
+			uec,
+			dec,
+			gecq,
+			lecaq,
 			validator,
 		),
-		NewExpenseHandler(em, am, cm, validator),
+		NewExpenseHandler(ce, de, ge, lfe, validator),
 	)
 }
 
@@ -61,7 +77,7 @@ func (m *routerExpenseRepoMock) GetByUuid(ctx context.Context, expenseUuid uuid.
 	return nil, nil
 }
 
-func (m *routerExpenseRepoMock) FindByFilter(ctx context.Context, filter service.ExpenseFilter, page service.Pagination) ([]domain.Expense, error) {
+func (m *routerExpenseRepoMock) FindByFilter(ctx context.Context, filter query.ExpenseFilter, page query.Pagination) ([]domain.Expense, error) {
 	return nil, nil
 }
 

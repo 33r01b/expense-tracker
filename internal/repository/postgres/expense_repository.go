@@ -2,7 +2,7 @@ package postgres
 
 import (
 	"33r01b/expense-tracker/internal/domain"
-	"33r01b/expense-tracker/internal/service"
+	"33r01b/expense-tracker/internal/query"
 	"context"
 	"errors"
 	"fmt"
@@ -89,8 +89,8 @@ func (r *ExpenseRepository) GetByUuid(ctx context.Context, expenseUuid uuid.UUID
 
 func (r *ExpenseRepository) FindByFilter(
 	ctx context.Context,
-	filter service.ExpenseFilter,
-	page service.Pagination,
+	filter query.ExpenseFilter,
+	page query.Pagination,
 ) ([]domain.Expense, error) {
 	sb := strings.Builder{}
 	args := make([]any, 0, 6)

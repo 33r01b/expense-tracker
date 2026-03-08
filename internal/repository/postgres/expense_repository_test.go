@@ -2,8 +2,8 @@ package postgres_test
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/query"
 	"33r01b/expense-tracker/internal/repository/postgres"
-	"33r01b/expense-tracker/internal/service"
 	"context"
 	"errors"
 	"testing"
@@ -257,7 +257,7 @@ func TestExpenseRepository_FindByFilter(t *testing.T) {
 	}
 
 	t.Run("returns only account expenses ordered by spent_at desc", func(t *testing.T) {
-		got, err := repo.FindByFilter(ctx, service.ExpenseFilter{AccountUuid: accountA.Uuid}, service.Pagination{Limit: 10, Offset: 0})
+		got, err := repo.FindByFilter(ctx, query.ExpenseFilter{AccountUuid: accountA.Uuid}, query.Pagination{Limit: 10, Offset: 0})
 		if err != nil {
 			t.Fatalf("FindByFilter() error = %v", err)
 		}
@@ -275,8 +275,8 @@ func TestExpenseRepository_FindByFilter(t *testing.T) {
 	t.Run("applies category filter", func(t *testing.T) {
 		got, err := repo.FindByFilter(
 			ctx,
-			service.ExpenseFilter{AccountUuid: accountA.Uuid, CategoryUuid: &categoryA1.Uuid},
-			service.Pagination{Limit: 10, Offset: 0},
+			query.ExpenseFilter{AccountUuid: accountA.Uuid, CategoryUuid: &categoryA1.Uuid},
+			query.Pagination{Limit: 10, Offset: 0},
 		)
 		if err != nil {
 			t.Fatalf("FindByFilter() error = %v", err)
@@ -295,8 +295,8 @@ func TestExpenseRepository_FindByFilter(t *testing.T) {
 
 		got, err := repo.FindByFilter(
 			ctx,
-			service.ExpenseFilter{AccountUuid: accountA.Uuid, From: &from, To: &to},
-			service.Pagination{Limit: 10, Offset: 0},
+			query.ExpenseFilter{AccountUuid: accountA.Uuid, From: &from, To: &to},
+			query.Pagination{Limit: 10, Offset: 0},
 		)
 		if err != nil {
 			t.Fatalf("FindByFilter() error = %v", err)
@@ -334,8 +334,8 @@ func TestExpenseRepository_FindByFilter(t *testing.T) {
 
 		got, err := repo.FindByFilter(
 			ctx,
-			service.ExpenseFilter{AccountUuid: manyAccount.Uuid},
-			service.Pagination{Limit: 0, Offset: -50},
+			query.ExpenseFilter{AccountUuid: manyAccount.Uuid},
+			query.Pagination{Limit: 0, Offset: -50},
 		)
 		if err != nil {
 			t.Fatalf("FindByFilter() error = %v", err)
@@ -346,8 +346,8 @@ func TestExpenseRepository_FindByFilter(t *testing.T) {
 
 		got, err = repo.FindByFilter(
 			ctx,
-			service.ExpenseFilter{AccountUuid: manyAccount.Uuid},
-			service.Pagination{Limit: 1000, Offset: 0},
+			query.ExpenseFilter{AccountUuid: manyAccount.Uuid},
+			query.Pagination{Limit: 1000, Offset: 0},
 		)
 		if err != nil {
 			t.Fatalf("FindByFilter() error = %v", err)

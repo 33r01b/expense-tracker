@@ -2,7 +2,8 @@ package httpx
 
 import (
 	"33r01b/expense-tracker/internal/domain"
-	"33r01b/expense-tracker/internal/service"
+	"33r01b/expense-tracker/internal/query"
+	"33r01b/expense-tracker/internal/usecase"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -14,27 +15,30 @@ import (
 )
 
 type ExpenseHandler struct {
-	expenseManager  *service.ExpenseManager
-	accountManager  *service.AccountManager
-	categoryManager *service.ExpenseCategoryManager
-	validator       *validator.Validate
+	create       *usecase.CreateExpense
+	delete       *usecase.DeleteExpense
+	getByUuid    *query.GetExpenseByUuid
+	findByFilter *query.FindExpenseByFilter
+	validator    *validator.Validate
 }
 
 func NewExpenseHandler(
-	expenseManager *service.ExpenseManager,
-	accountManager *service.AccountManager,
-	categoryManager *service.ExpenseCategoryManager,
+	create *usecase.CreateExpense,
+	delete *usecase.DeleteExpense,
+	getByUuid *query.GetExpenseByUuid,
+	findByFilter *query.FindExpenseByFilter,
 	validator *validator.Validate,
 ) *ExpenseHandler {
 	return &ExpenseHandler{
-		expenseManager:  expenseManager,
-		accountManager:  accountManager,
-		categoryManager: categoryManager,
-		validator:       validator,
+		create:       create,
+		delete:       delete,
+		getByUuid:    getByUuid,
+		findByFilter: findByFilter,
+		validator:    validator,
 	}
 }
 
-func (eh *ExpenseHandler) Create(w http.ResponseWriter, r *http.Request) {
+func (h *ExpenseHandler) Create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	accountUuid, ok := ParseAccountUuidFromContext(ctx)
@@ -50,7 +54,7 @@ func (eh *ExpenseHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	req.Name = strings.TrimSpace(req.Name)
 
-	if err := eh.validator.Struct(req); err != nil {
+	if err := h.validator.Struct(req); err != nil {
 		WriteValidationErrors(w, err)
 		return
 	}
@@ -60,7 +64,8 @@ func (eh *ExpenseHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	e, err := eh.expenseManager.Create(ctx, accountUuid, service.CreateExpenseInput{
+	e, err := h.create.Execute(ctx, usecase.CreateExpenseInput{
+		AccountUuid:  accountUuid,
 		Amount:       req.Amount,
 		Name:         req.Name,
 		Description:  req.Description,
@@ -91,7 +96,7 @@ func (eh *ExpenseHandler) Create(w http.ResponseWriter, r *http.Request) {
 	WriteSuccess(w, http.StatusCreated, NewExpenseResponse(e))
 }
 
-func (eh *ExpenseHandler) Get(w http.ResponseWriter, r *http.Request) {
+func (h *ExpenseHandler) Get(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	accountUuid, ok := ParseAccountUuidFromContext(ctx)
@@ -105,7 +110,7 @@ func (eh *ExpenseHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	e, err := eh.expenseManager.GetByUuid(ctx, accountUuid, expenseUuid)
+	e, err := h.getByUuid.Execute(ctx, accountUuid, expenseUuid)
 	if err != nil {
 		var notFoundErr domain.ExpenseNotFoundError
 		switch {
@@ -125,7 +130,7 @@ func (eh *ExpenseHandler) Get(w http.ResponseWriter, r *http.Request) {
 	WriteSuccess(w, http.StatusCreated, NewExpenseResponse(e))
 }
 
-func (eh *ExpenseHandler) Filter(w http.ResponseWriter, r *http.Request) {
+func (h *ExpenseHandler) Filter(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	currentAccountUuid, ok := ParseAccountUuidFromContext(ctx)
@@ -139,20 +144,20 @@ func (eh *ExpenseHandler) Filter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := eh.validator.Struct(req); err != nil {
+	if err := h.validator.Struct(req); err != nil {
 		WriteValidationErrors(w, err)
 		return
 	}
 
-	es, err := eh.expenseManager.FindByFilter(
+	es, err := h.findByFilter.Execute(
 		ctx,
-		service.ExpenseFilter{
+		query.ExpenseFilter{
 			AccountUuid:  currentAccountUuid,
 			CategoryUuid: req.CategoryUuid,
 			From:         req.From,
 			To:           req.To,
 		},
-		service.Pagination{
+		query.Pagination{
 			Limit:  req.Limit,
 			Offset: req.Offset,
 		},
@@ -166,7 +171,7 @@ func (eh *ExpenseHandler) Filter(w http.ResponseWriter, r *http.Request) {
 	WriteSuccess(w, http.StatusCreated, NewExpenseResponseList(es))
 }
 
-func (eh *ExpenseHandler) Delete(w http.ResponseWriter, r *http.Request) {
+func (h *ExpenseHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	currentAccountUuid, ok := ParseAccountUuidFromContext(ctx)
@@ -180,7 +185,7 @@ func (eh *ExpenseHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := eh.expenseManager.Delete(ctx, currentAccountUuid, expenseUuid)
+	err := h.delete.Execute(ctx, currentAccountUuid, expenseUuid)
 	if err != nil {
 		var notFoundErr domain.ExpenseNotFoundError
 		switch {

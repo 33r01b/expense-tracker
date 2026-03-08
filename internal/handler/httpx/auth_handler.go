@@ -2,8 +2,8 @@ package httpx
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/query"
 	"33r01b/expense-tracker/internal/security"
-	"33r01b/expense-tracker/internal/service"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -14,20 +14,20 @@ import (
 )
 
 type AuthHandler struct {
-	accountManager  *service.AccountManager
-	securityManager *security.Manager
-	validator       *validator.Validate
+	securityManager   *security.Manager
+	getAccountByEmail *query.GetAccountByEmail
+	validator         *validator.Validate
 }
 
 func NewAuthHandler(
-	accountManager *service.AccountManager,
+	getAccountByEmail *query.GetAccountByEmail,
 	securityManager *security.Manager,
 	validator *validator.Validate,
 ) *AuthHandler {
 	return &AuthHandler{
-		securityManager: securityManager,
-		accountManager:  accountManager,
-		validator:       validator,
+		getAccountByEmail: getAccountByEmail,
+		securityManager:   securityManager,
+		validator:         validator,
 	}
 }
 
@@ -47,7 +47,7 @@ func (ah *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	a, err := ah.accountManager.GetByEmail(ctx, req.Email)
+	a, err := ah.getAccountByEmail.Execute(ctx, req.Email)
 	if err != nil {
 		var notFoundErr domain.AccountNotFoundError
 		if errors.As(err, &notFoundErr) {

@@ -2,7 +2,8 @@ package httpx
 
 import (
 	"33r01b/expense-tracker/internal/domain"
-	"33r01b/expense-tracker/internal/service"
+	"33r01b/expense-tracker/internal/query"
+	"33r01b/expense-tracker/internal/usecase"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -13,21 +14,33 @@ import (
 )
 
 type ExpenseCategoryHandler struct {
-	categoryManager *service.ExpenseCategoryManager
-	validator       *validator.Validate
+	create        *usecase.CreateExpenseCategory
+	update        *usecase.UpdateExpenseCategory
+	delete        *usecase.DeleteExpenseCategory
+	getByUuid     *query.GetExpenseCategoryByUuid
+	findByAccount *query.FindExpenseCategoryByAccount
+	validator     *validator.Validate
 }
 
 func NewExpenseCategoryHandler(
-	categoryManager *service.ExpenseCategoryManager,
+	create *usecase.CreateExpenseCategory,
+	update *usecase.UpdateExpenseCategory,
+	delete *usecase.DeleteExpenseCategory,
+	getByUuid *query.GetExpenseCategoryByUuid,
+	findByAccount *query.FindExpenseCategoryByAccount,
 	validator *validator.Validate,
 ) *ExpenseCategoryHandler {
 	return &ExpenseCategoryHandler{
-		categoryManager: categoryManager,
-		validator:       validator,
+		create:        create,
+		update:        update,
+		delete:        delete,
+		getByUuid:     getByUuid,
+		findByAccount: findByAccount,
+		validator:     validator,
 	}
 }
 
-func (eh *ExpenseCategoryHandler) Create(w http.ResponseWriter, r *http.Request) {
+func (h *ExpenseCategoryHandler) Create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	accountUuid, ok := ParseAccountUuidFromContext(ctx)
@@ -43,12 +56,13 @@ func (eh *ExpenseCategoryHandler) Create(w http.ResponseWriter, r *http.Request)
 
 	req.Name = strings.TrimSpace(req.Name)
 
-	if err := eh.validator.Struct(req); err != nil {
+	if err := h.validator.Struct(req); err != nil {
 		WriteValidationErrors(w, err)
 		return
 	}
 
-	c, err := eh.categoryManager.Create(ctx, accountUuid, service.CreateExpenseCategoryInput{
+	c, err := h.create.Execute(ctx, usecase.CreateExpenseCategoryInput{
+		AccountUuid: accountUuid,
 		Name:        req.Name,
 		Description: req.Description,
 	})
@@ -68,41 +82,7 @@ func (eh *ExpenseCategoryHandler) Create(w http.ResponseWriter, r *http.Request)
 	WriteSuccess(w, http.StatusCreated, NewExpenseCategoryResponse(c))
 }
 
-func (eh *ExpenseCategoryHandler) Get(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	accountUuid, ok := ParseAccountUuidFromContext(ctx)
-	if !ok {
-		WriteError(w, UnauthorizedError(http.StatusText(http.StatusUnauthorized), nil))
-		return
-	}
-
-	categoryUuid, ok := ParseUuidFromURLParam(w, r, "categoryUuid")
-	if !ok {
-		return
-	}
-
-	c, err := eh.categoryManager.GetByUuid(ctx, accountUuid, categoryUuid)
-	if err != nil {
-		var notFoundErr domain.ExpenseCategoryNotFoundError
-		switch {
-		case errors.As(err, &notFoundErr):
-			WriteError(w, NotFoundError("expense category not found"))
-			return
-		case errors.Is(err, domain.ErrForbidden):
-			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
-			return
-		default:
-			slog.ErrorContext(ctx, fmt.Sprintf("failed to get expense category: %v", err))
-			WriteError(w, InternalError())
-			return
-		}
-	}
-
-	WriteSuccess(w, http.StatusCreated, NewExpenseCategoryResponse(c))
-}
-
-func (eh *ExpenseCategoryHandler) Update(w http.ResponseWriter, r *http.Request) {
+func (h *ExpenseCategoryHandler) Update(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	accountUuid, ok := ParseAccountUuidFromContext(ctx)
@@ -126,14 +106,16 @@ func (eh *ExpenseCategoryHandler) Update(w http.ResponseWriter, r *http.Request)
 		req.Name = &trimmedName
 	}
 
-	if err := eh.validator.Struct(req); err != nil {
+	if err := h.validator.Struct(req); err != nil {
 		WriteValidationErrors(w, err)
 		return
 	}
 
-	c, err := eh.categoryManager.Update(ctx, accountUuid, categoryUuid, service.UpdateExpenseCategoryInput{
-		Name:        req.Name,
-		Description: req.Description,
+	c, err := h.update.Execute(ctx, usecase.UpdateExpenseCategoryInput{
+		AccountUuid:  accountUuid,
+		CategoryUuid: categoryUuid,
+		Name:         req.Name,
+		Description:  req.Description,
 	})
 	if err != nil {
 		var notFoundErr domain.ExpenseCategoryNotFoundError
@@ -154,26 +136,7 @@ func (eh *ExpenseCategoryHandler) Update(w http.ResponseWriter, r *http.Request)
 	WriteSuccess(w, http.StatusOK, NewExpenseCategoryResponse(c))
 }
 
-func (eh *ExpenseCategoryHandler) FindByAccount(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	accountUuid, ok := ParseAccountUuidFromContext(ctx)
-	if !ok {
-		WriteError(w, UnauthorizedError(http.StatusText(http.StatusUnauthorized), nil))
-		return
-	}
-
-	cs, err := eh.categoryManager.FindByAccount(ctx, accountUuid)
-	if err != nil {
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to get list of expense category by account: %v", err))
-		WriteError(w, InternalError())
-		return
-	}
-
-	WriteSuccess(w, http.StatusOK, NewExpenseCategoryResponseList(cs))
-}
-
-func (eh *ExpenseCategoryHandler) Delete(w http.ResponseWriter, r *http.Request) {
+func (h *ExpenseCategoryHandler) Get(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	accountUuid, ok := ParseAccountUuidFromContext(ctx)
@@ -187,7 +150,60 @@ func (eh *ExpenseCategoryHandler) Delete(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	err := eh.categoryManager.Delete(ctx, accountUuid, categoryUuid)
+	c, err := h.getByUuid.Execute(ctx, accountUuid, categoryUuid)
+	if err != nil {
+		var notFoundErr domain.ExpenseCategoryNotFoundError
+		switch {
+		case errors.As(err, &notFoundErr):
+			WriteError(w, NotFoundError("expense category not found"))
+			return
+		case errors.Is(err, domain.ErrForbidden):
+			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
+			return
+		default:
+			slog.ErrorContext(ctx, fmt.Sprintf("failed to get expense category: %v", err))
+			WriteError(w, InternalError())
+			return
+		}
+	}
+
+	WriteSuccess(w, http.StatusCreated, NewExpenseCategoryResponse(c))
+}
+
+func (h *ExpenseCategoryHandler) FindByAccount(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	accountUuid, ok := ParseAccountUuidFromContext(ctx)
+	if !ok {
+		WriteError(w, UnauthorizedError(http.StatusText(http.StatusUnauthorized), nil))
+		return
+	}
+
+	cs, err := h.findByAccount.Execute(ctx, accountUuid)
+	if err != nil {
+		slog.ErrorContext(ctx, fmt.Sprintf("failed to get list of expense category by account: %v", err))
+		WriteError(w, InternalError())
+		return
+	}
+
+	WriteSuccess(w, http.StatusOK, NewExpenseCategoryResponseList(cs))
+}
+
+func (h *ExpenseCategoryHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	accountUuid, ok := ParseAccountUuidFromContext(ctx)
+	if !ok {
+		WriteError(w, UnauthorizedError(http.StatusText(http.StatusUnauthorized), nil))
+		return
+	}
+
+	categoryUuid, ok := ParseUuidFromURLParam(w, r, "categoryUuid")
+	if !ok {
+		return
+	}
+
+	err := h.delete.Execute(ctx, accountUuid, categoryUuid)
 	if err != nil {
 		var notFoundErr domain.ExpenseCategoryNotFoundError
 		switch {

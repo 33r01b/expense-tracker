@@ -2,8 +2,9 @@ package httpx
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/query"
 	"33r01b/expense-tracker/internal/security"
-	"33r01b/expense-tracker/internal/service"
+	"33r01b/expense-tracker/internal/usecase"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -14,24 +15,27 @@ import (
 )
 
 type AccountHandler struct {
-	accountManager  *service.AccountManager
+	create          *usecase.CreateAccount
+	getByUuid       *query.GetAccountByUuid
 	securityManager *security.Manager
 	validator       *validator.Validate
 }
 
 func NewAccountHandler(
-	accountManager *service.AccountManager,
+	create *usecase.CreateAccount,
+	getByUuid *query.GetAccountByUuid,
 	securityManager *security.Manager,
 	validator *validator.Validate,
 ) *AccountHandler {
 	return &AccountHandler{
-		accountManager:  accountManager,
+		create:          create,
+		getByUuid:       getByUuid,
 		securityManager: securityManager,
 		validator:       validator,
 	}
 }
 
-func (ah *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
+func (h *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	var req CreateAccountRequest
@@ -43,12 +47,12 @@ func (ah *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 	req.LastName = strings.TrimSpace(req.LastName)
 	req.Email = strings.TrimSpace(req.Email)
 
-	if err := ah.validator.Struct(req); err != nil {
+	if err := h.validator.Struct(req); err != nil {
 		WriteValidationErrors(w, err)
 		return
 	}
 
-	a, err := ah.accountManager.Create(ctx, service.CreateAccountInput{
+	a, err := h.create.Execute(ctx, usecase.CreateAccountInput{
 		FirstName: req.FirstName,
 		LastName:  req.LastName,
 		Email:     req.Email,
@@ -60,7 +64,7 @@ func (ah *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := ah.securityManager.GenerateToken(a.Uuid)
+	token, err := h.securityManager.GenerateToken(a.Uuid)
 	if err != nil {
 		slog.ErrorContext(ctx, fmt.Sprintf("failed to generate token, after account was created: %v", err))
 		WriteError(w, InternalError())
@@ -73,7 +77,7 @@ func (ah *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (ah *AccountHandler) Get(w http.ResponseWriter, r *http.Request) {
+func (h *AccountHandler) Get(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	accountUuid, ok := ParseAccountUuidFromContext(ctx)
@@ -82,7 +86,7 @@ func (ah *AccountHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	a, err := ah.accountManager.GetByUuid(ctx, accountUuid)
+	a, err := h.getByUuid.Execute(ctx, accountUuid)
 	if err != nil {
 		var notFoundErr domain.AccountNotFoundError
 		if errors.As(err, &notFoundErr) {
