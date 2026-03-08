@@ -2,6 +2,8 @@ package httpx
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -21,6 +23,7 @@ func TestDecodeJSON(t *testing.T) {
 	tests := []struct {
 		name        string
 		body        io.Reader
+		contentType string
 		expected    *testStruct
 		expectValid bool
 		statusCode  int
@@ -28,6 +31,7 @@ func TestDecodeJSON(t *testing.T) {
 		{
 			name:        "valid JSON body",
 			body:        strings.NewReader(`{"first_name":"John","last_name":"Doe"}`),
+			contentType: "application/json",
 			expected:    &testStruct{FirstName: "John", LastName: "Doe"},
 			expectValid: true,
 			statusCode:  http.StatusOK,
@@ -35,6 +39,7 @@ func TestDecodeJSON(t *testing.T) {
 		{
 			name:        "invalid JSON body syntax",
 			body:        strings.NewReader(`{"first_name":"John","last_name":"Doe"`), // Missing closing brace
+			contentType: "application/json",
 			expected:    nil,
 			expectValid: false,
 			statusCode:  http.StatusBadRequest,
@@ -42,6 +47,7 @@ func TestDecodeJSON(t *testing.T) {
 		{
 			name:        "extra unknown field",
 			body:        strings.NewReader(`{"first_name":"John","last_name":"Doe","age":30}`),
+			contentType: "application/json",
 			expected:    nil,
 			expectValid: false,
 			statusCode:  http.StatusBadRequest,
@@ -49,6 +55,7 @@ func TestDecodeJSON(t *testing.T) {
 		{
 			name:        "empty body",
 			body:        strings.NewReader(``),
+			contentType: "application/json",
 			expected:    nil,
 			expectValid: false,
 			statusCode:  http.StatusBadRequest,
@@ -56,6 +63,7 @@ func TestDecodeJSON(t *testing.T) {
 		{
 			name:        "null body",
 			body:        nil,
+			contentType: "application/json",
 			expected:    nil,
 			expectValid: false,
 			statusCode:  http.StatusBadRequest,
@@ -63,6 +71,7 @@ func TestDecodeJSON(t *testing.T) {
 		{
 			name:        "multiple JSON objects",
 			body:        strings.NewReader(`{"first_name":"John","last_name":"Doe"}{"extra":"data"}`),
+			contentType: "application/json",
 			expected:    nil,
 			expectValid: false,
 			statusCode:  http.StatusBadRequest,
@@ -70,15 +79,25 @@ func TestDecodeJSON(t *testing.T) {
 		{
 			name:        "valid JSON with whitespace",
 			body:        strings.NewReader(` { "first_name" : "John" , "last_name" : "Doe" } `),
+			contentType: "application/json",
 			expected:    &testStruct{FirstName: "John", LastName: "Doe"},
 			expectValid: true,
 			statusCode:  http.StatusOK,
+		},
+		{
+			name:        "invalid content type",
+			body:        strings.NewReader(`{"first_name":"John","last_name":"Doe"}`),
+			contentType: "text/plain",
+			expected:    nil,
+			expectValid: false,
+			statusCode:  http.StatusBadRequest,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/", tt.body)
+			req.Header.Set("Content-Type", tt.contentType)
 			rec := httptest.NewRecorder()
 
 			var result testStruct
@@ -177,4 +196,65 @@ func withURLParam(req *http.Request, key, value string) *http.Request {
 
 	ctx := context.WithValue(req.Context(), chi.RouteCtxKey, rctx)
 	return req.WithContext(ctx)
+}
+
+func TestWriteValidationErrors(t *testing.T) {
+	type createRequest struct {
+		FirstName string `json:"first_name" validate:"required"`
+		Email     string `json:"email" validate:"required,email"`
+		Password  string `json:"password" validate:"min=8"`
+	}
+
+	v := NewValidator()
+	err := v.Struct(createRequest{
+		FirstName: "",
+		Email:     "invalid-email",
+		Password:  "123",
+	})
+	if err == nil {
+		t.Fatal("expected validation error, got nil")
+	}
+
+	rec := httptest.NewRecorder()
+	WriteValidationErrors(rec, err)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+
+	var resp ErrorResponse
+	if decodeErr := json.NewDecoder(rec.Body).Decode(&resp); decodeErr != nil {
+		t.Fatalf("failed to decode response JSON: %v", decodeErr)
+	}
+
+	if resp.Error.Code != "bad_request" {
+		t.Fatalf("error.code = %q, want %q", resp.Error.Code, "bad_request")
+	}
+	if resp.Error.Message != "first_name is required" {
+		t.Fatalf("error.message = %q, want %q", resp.Error.Message, "first_name is required")
+	}
+	if resp.Error.Details == nil {
+		t.Fatal("error.details is nil, want validation details")
+	}
+}
+
+func TestWriteValidationErrors_NonValidationError(t *testing.T) {
+	rec := httptest.NewRecorder()
+	WriteValidationErrors(rec, errors.New("some internal error"))
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+
+	var resp ErrorResponse
+	if decodeErr := json.NewDecoder(rec.Body).Decode(&resp); decodeErr != nil {
+		t.Fatalf("failed to decode response JSON: %v", decodeErr)
+	}
+
+	if resp.Error.Code != "bad_request" {
+		t.Fatalf("error.code = %q, want %q", resp.Error.Code, "bad_request")
+	}
+	if resp.Error.Message != "invalid request body" {
+		t.Fatalf("error.message = %q, want %q", resp.Error.Message, "invalid request body")
+	}
 }

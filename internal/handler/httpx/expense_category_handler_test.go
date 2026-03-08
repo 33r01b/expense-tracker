@@ -78,6 +78,7 @@ func newExpenseCategoryHandlerForTest(
 	return NewExpenseCategoryHandler(
 		service.NewExpenseCategoryManager(categoryRepo),
 		service.NewAccountManager(accountRepo),
+		NewValidator(),
 	)
 }
 
@@ -125,6 +126,36 @@ func TestExpenseCategoryHandler_Create(t *testing.T) {
 
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+	})
+
+	t.Run("returns 400 when name is empty", func(t *testing.T) {
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{
+				getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+					t.Fatal("account manager should not be called for invalid request")
+					return nil, nil
+				},
+			},
+			&expenseCategoryRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/categories", strings.NewReader(`{"name":"  ","description":"Meals"}`))
+		req = requestWithAccountUUID(req, uuid.New())
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+
+		var errResp ErrorResponse
+		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+			t.Fatalf("failed to decode error response JSON: %v", err)
+		}
+		if errResp.Error.Message != "name is required" {
+			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "name is required")
 		}
 	})
 

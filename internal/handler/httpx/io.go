@@ -8,13 +8,23 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
 )
 
 func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
+	if contentType := r.Header.Get("Content-Type"); contentType != "" {
+		mediaType, _, err := mime.ParseMediaType(contentType)
+		if err != nil || mediaType != "application/json" {
+			WriteError(w, BadRequestError("invalid content type", nil))
+			return false
+		}
+	}
+
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 
@@ -78,6 +88,67 @@ func WriteError(w http.ResponseWriter, err error) {
 	writeJSON(w, http.StatusInternalServerError, ErrorResponse{
 		Error: ErrorBody{Code: "internal", Message: http.StatusText(http.StatusInternalServerError), Details: nil},
 	})
+}
+
+func WriteValidationErrors(w http.ResponseWriter, err error) {
+	var validateErrs validator.ValidationErrors
+	if errors.As(err, &validateErrs) {
+		type validationDetail struct {
+			Field   string `json:"field"`
+			Rule    string `json:"rule"`
+			Param   string `json:"param,omitempty"`
+			Message string `json:"message"`
+		}
+
+		details := make([]validationDetail, 0, len(validateErrs))
+		firstMessage := "validation error"
+
+		for i, e := range validateErrs {
+			field := jsonFieldName(e)
+			message := validationMessage(field, e)
+
+			if i == 0 {
+				firstMessage = message
+			}
+
+			details = append(details, validationDetail{
+				Field:   field,
+				Rule:    e.ActualTag(),
+				Param:   e.Param(),
+				Message: message,
+			})
+		}
+
+		WriteError(w, BadRequestError(firstMessage, details))
+		return
+	}
+
+	WriteError(w, BadRequestError("invalid request body", nil))
+}
+
+func jsonFieldName(e validator.FieldError) string {
+	if f := e.Field(); f != "" {
+		return f
+	}
+
+	if sf := e.StructField(); sf != "" {
+		return sf
+	}
+
+	return "field"
+}
+
+func validationMessage(field string, e validator.FieldError) string {
+	switch e.ActualTag() {
+	case "required":
+		return fmt.Sprintf("%s is required", field)
+	case "email":
+		return fmt.Sprintf("%s is invalid", field)
+	case "min":
+		return fmt.Sprintf("%s must be at least %s characters", field, e.Param())
+	default:
+		return fmt.Sprintf("%s is invalid", field)
+	}
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

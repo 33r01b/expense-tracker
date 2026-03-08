@@ -42,7 +42,7 @@ func newTestAuthHandler(repo *authAccountRepoMock) *AuthHandler {
 		JWTSecretKey: "test-secret",
 		JWTLifetime:  15 * time.Minute,
 	}
-	return NewAuthHandler(service.NewAccountManager(repo), security.NewManager(cfg))
+	return NewAuthHandler(service.NewAccountManager(repo), security.NewManager(cfg), NewValidator())
 }
 
 func TestAuthHandler_Login(t *testing.T) {
@@ -111,6 +111,40 @@ func TestAuthHandler_Login(t *testing.T) {
 		}
 		if errResp.Error.Message != "invalid json body" {
 			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "invalid json body")
+		}
+	})
+
+	t.Run("returns 400 when email is invalid", func(t *testing.T) {
+		repoCalled := false
+		repo := &authAccountRepoMock{
+			getByEmailFn: func(ctx context.Context, email string) (*domain.Account, error) {
+				repoCalled = true
+				return nil, nil
+			},
+		}
+		handler := newTestAuthHandler(repo)
+
+		req := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(`{
+			"email":"not-an-email",
+			"password":"securePassword123!"
+		}`))
+		rec := httptest.NewRecorder()
+
+		handler.Login(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+		if repoCalled {
+			t.Fatal("repo.GetByEmail should not be called for invalid request")
+		}
+
+		var errResp ErrorResponse
+		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+			t.Fatalf("failed to decode error response JSON: %v", err)
+		}
+		if errResp.Error.Message != "email is invalid" {
+			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "email is invalid")
 		}
 	})
 

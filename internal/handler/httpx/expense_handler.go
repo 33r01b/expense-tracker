@@ -7,17 +7,30 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
+
+	"github.com/go-playground/validator/v10"
+	"github.com/google/uuid"
 )
 
 type ExpenseHandler struct {
-	expenseManager *service.ExpenseManager
-	accountManager *service.AccountManager
+	expenseManager  *service.ExpenseManager
+	accountManager  *service.AccountManager
+	categoryManager *service.ExpenseCategoryManager
+	validator       *validator.Validate
 }
 
-func NewExpenseHandler(expenseManager *service.ExpenseManager, accountManager *service.AccountManager) *ExpenseHandler {
+func NewExpenseHandler(
+	expenseManager *service.ExpenseManager,
+	accountManager *service.AccountManager,
+	categoryManager *service.ExpenseCategoryManager,
+	validator *validator.Validate,
+) *ExpenseHandler {
 	return &ExpenseHandler{
-		expenseManager: expenseManager,
-		accountManager: accountManager,
+		expenseManager:  expenseManager,
+		accountManager:  accountManager,
+		categoryManager: categoryManager,
+		validator:       validator,
 	}
 }
 
@@ -33,6 +46,38 @@ func (eh *ExpenseHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req CreateExpenseRequest
 	if !DecodeJSON(w, r, &req) {
 		return
+	}
+
+	req.Name = strings.TrimSpace(req.Name)
+
+	if err := eh.validator.Struct(req); err != nil {
+		WriteValidationErrors(w, err)
+		return
+	}
+
+	if req.CategoryUuid != nil && *req.CategoryUuid == uuid.Nil {
+		WriteError(w, BadRequestError("category_uuid is invalid", nil))
+		return
+	}
+
+	if req.CategoryUuid != nil {
+		c, err := eh.categoryManager.GetByUuid(ctx, *req.CategoryUuid)
+		if err != nil {
+			var notFoundErr domain.ExpenseCategoryNotFoundError
+			if errors.As(err, &notFoundErr) {
+				WriteError(w, BadRequestError("expense category not found", nil))
+				return
+			}
+
+			slog.ErrorContext(ctx, fmt.Sprintf("failed to get expense category: %v", err))
+			WriteError(w, InternalError())
+			return
+		}
+
+		if c.AccountUuid != currentAccountUuid {
+			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
+			return
+		}
 	}
 
 	a, err := eh.accountManager.GetByUuid(ctx, currentAccountUuid)
@@ -112,6 +157,11 @@ func (eh *ExpenseHandler) Filter(w http.ResponseWriter, r *http.Request) {
 
 	var req FilterExpenseRequest
 	if !DecodeJSON(w, r, &req) {
+		return
+	}
+
+	if err := eh.validator.Struct(req); err != nil {
+		WriteValidationErrors(w, err)
 		return
 	}
 

@@ -47,6 +47,7 @@ func New(cfg *config.Config) (*App, error) {
 	categoryManager := service.NewExpenseCategoryManager(categoryRepo)
 	expenseRepo := postgres.NewExpenseRepository(pool)
 	expenseManager := service.NewExpenseManager(expenseRepo)
+	validator := httpx.NewValidator()
 
 	a := &App{
 		cfg:              cfg,
@@ -58,10 +59,10 @@ func New(cfg *config.Config) (*App, error) {
 		&cfg.Api,
 		securityManager,
 		httpx.NewMonitorHandler(&a.isShuttingDown),
-		httpx.NewAuthHandler(accountManager, securityManager),
-		httpx.NewAccountHandler(accountManager, securityManager),
-		httpx.NewExpenseCategoryHandler(categoryManager, accountManager),
-		httpx.NewExpenseHandler(expenseManager, accountManager),
+		httpx.NewAuthHandler(accountManager, securityManager, validator),
+		httpx.NewAccountHandler(accountManager, securityManager, validator),
+		httpx.NewExpenseCategoryHandler(categoryManager, accountManager, validator),
+		httpx.NewExpenseHandler(expenseManager, accountManager, categoryManager, validator),
 	)
 
 	a.server = httpserver.New(ongoingCtx, &cfg.Api, r)

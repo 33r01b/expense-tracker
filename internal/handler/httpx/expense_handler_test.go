@@ -78,6 +78,8 @@ func newExpenseHandlerForTest(
 	return NewExpenseHandler(
 		service.NewExpenseManager(expenseRepo),
 		service.NewAccountManager(accountRepo),
+		service.NewExpenseCategoryManager(&expenseCategoryRepoMock{}),
+		NewValidator(),
 	)
 }
 
@@ -124,6 +126,191 @@ func TestExpenseHandler_Create(t *testing.T) {
 
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+	})
+
+	t.Run("returns 400 when amount is zero", func(t *testing.T) {
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{
+				getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+					t.Fatal("account manager should not be called for invalid request")
+					return nil, nil
+				},
+			},
+			&expenseHandlerExpenseRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/expense", strings.NewReader(`{
+			"amount":0,
+			"name":"Lunch",
+			"description":"Business lunch",
+			"spent_at":"2026-03-01T12:00:00Z"
+		}`))
+		req = requestWithExpenseAccountUUID(req, uuid.New())
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+
+		var errResp ErrorResponse
+		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+			t.Fatalf("failed to decode error response JSON: %v", err)
+		}
+		if errResp.Error.Message != "amount is invalid" {
+			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "amount is invalid")
+		}
+	})
+
+	t.Run("returns 400 when category uuid is nil uuid", func(t *testing.T) {
+		nilUUID := uuid.Nil
+		reqBody, err := json.Marshal(CreateExpenseRequest{
+			Amount:       1500,
+			Name:         "Lunch",
+			Description:  "Business lunch",
+			CategoryUuid: &nilUUID,
+			SpentAt:      time.Date(2026, time.March, 1, 12, 0, 0, 0, time.UTC),
+		})
+		if err != nil {
+			t.Fatalf("json.Marshal() error = %v", err)
+		}
+
+		handler := NewExpenseHandler(
+			service.NewExpenseManager(&expenseHandlerExpenseRepoMock{
+				saveFn: func(ctx context.Context, expense *domain.Expense) error {
+					t.Fatal("expense manager should not create expense with nil uuid category")
+					return nil
+				},
+			}),
+			service.NewAccountManager(&expenseHandlerAccountRepoMock{
+				getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+					t.Fatal("account manager should not be called for nil uuid category")
+					return nil, nil
+				},
+			}),
+			service.NewExpenseCategoryManager(&expenseCategoryRepoMock{
+				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+					t.Fatal("category manager should not be called for nil uuid category")
+					return nil, nil
+				},
+			}),
+			NewValidator(),
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/expense", strings.NewReader(string(reqBody)))
+		req = requestWithExpenseAccountUUID(req, uuid.New())
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+
+		var errResp ErrorResponse
+		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+			t.Fatalf("failed to decode error response JSON: %v", err)
+		}
+		if errResp.Error.Message != "category_uuid is invalid" {
+			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "category_uuid is invalid")
+		}
+	})
+
+	t.Run("returns 403 when category belongs to another account", func(t *testing.T) {
+		accountUID := uuid.New()
+		otherAccountUID := uuid.New()
+		categoryUID := uuid.New()
+
+		handler := NewExpenseHandler(
+			service.NewExpenseManager(&expenseHandlerExpenseRepoMock{
+				saveFn: func(ctx context.Context, expense *domain.Expense) error {
+					t.Fatal("expense manager should not create expense with foreign category")
+					return nil
+				},
+			}),
+			service.NewAccountManager(&expenseHandlerAccountRepoMock{
+				getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+					t.Fatal("account manager should not be called for foreign category")
+					return nil, nil
+				},
+			}),
+			service.NewExpenseCategoryManager(&expenseCategoryRepoMock{
+				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+					return &domain.ExpenseCategory{
+						Uuid:        categoryUID,
+						AccountUuid: otherAccountUID,
+					}, nil
+				},
+			}),
+			NewValidator(),
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/expense", strings.NewReader(`{
+			"amount":1500,
+			"name":"Lunch",
+			"description":"Business lunch",
+			"category_uuid":"`+categoryUID.String()+`",
+			"spent_at":"2026-03-01T12:00:00Z"
+		}`))
+		req = requestWithExpenseAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+		}
+	})
+
+	t.Run("returns 400 when category not found", func(t *testing.T) {
+		accountUID := uuid.New()
+		categoryUID := uuid.New()
+
+		handler := NewExpenseHandler(
+			service.NewExpenseManager(&expenseHandlerExpenseRepoMock{
+				saveFn: func(ctx context.Context, expense *domain.Expense) error {
+					t.Fatal("expense manager should not create expense when category is missing")
+					return nil
+				},
+			}),
+			service.NewAccountManager(&expenseHandlerAccountRepoMock{
+				getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+					t.Fatal("account manager should not be called when category is missing")
+					return nil, nil
+				},
+			}),
+			service.NewExpenseCategoryManager(&expenseCategoryRepoMock{
+				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+					return nil, domain.NewExpenseCategoryNotFoundErrorByUuid(categoryUuid)
+				},
+			}),
+			NewValidator(),
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/expense", strings.NewReader(`{
+			"amount":1500,
+			"name":"Lunch",
+			"description":"Business lunch",
+			"category_uuid":"`+categoryUID.String()+`",
+			"spent_at":"2026-03-01T12:00:00Z"
+		}`))
+		req = requestWithExpenseAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+
+		var errResp ErrorResponse
+		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+			t.Fatalf("failed to decode error response JSON: %v", err)
+		}
+		if errResp.Error.Message != "expense category not found" {
+			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "expense category not found")
 		}
 	})
 
@@ -190,17 +377,26 @@ func TestExpenseHandler_Create(t *testing.T) {
 		categoryUID := uuid.New()
 		spentAt := time.Date(2026, time.March, 1, 12, 0, 0, 0, time.UTC)
 
-		handler := newExpenseHandlerForTest(
-			&expenseHandlerAccountRepoMock{
-				getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
-					return &domain.Account{Uuid: accountUID}, nil
-				},
-			},
-			&expenseHandlerExpenseRepoMock{
+		handler := NewExpenseHandler(
+			service.NewExpenseManager(&expenseHandlerExpenseRepoMock{
 				saveFn: func(ctx context.Context, expense *domain.Expense) error {
 					return nil
 				},
-			},
+			}),
+			service.NewAccountManager(&expenseHandlerAccountRepoMock{
+				getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+					return &domain.Account{Uuid: accountUID}, nil
+				},
+			}),
+			service.NewExpenseCategoryManager(&expenseCategoryRepoMock{
+				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+					return &domain.ExpenseCategory{
+						Uuid:        categoryUID,
+						AccountUuid: accountUID,
+					}, nil
+				},
+			}),
+			NewValidator(),
 		)
 
 		req := httptest.NewRequest(http.MethodPost, "/expense", strings.NewReader(`{
@@ -406,6 +602,41 @@ func TestExpenseHandler_Find(t *testing.T) {
 
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+	})
+
+	t.Run("returns 400 when to is before from", func(t *testing.T) {
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{
+				findByFilterFn: func(ctx context.Context, filter service.ExpenseFilter, page service.Pagination) ([]domain.Expense, error) {
+					t.Fatal("expense manager should not be called for invalid request")
+					return nil, nil
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/expense/find", strings.NewReader(`{
+			"from":"2026-03-10T00:00:00Z",
+			"to":"2026-03-01T00:00:00Z",
+			"limit":10,
+			"offset":0
+		}`))
+		req = requestWithExpenseAccountUUID(req, uuid.New())
+		rec := httptest.NewRecorder()
+
+		handler.Filter(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+
+		var errResp ErrorResponse
+		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+			t.Fatalf("failed to decode error response JSON: %v", err)
+		}
+		if errResp.Error.Message != "to is invalid" {
+			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "to is invalid")
 		}
 	})
 

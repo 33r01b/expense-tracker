@@ -7,20 +7,26 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
+
+	"github.com/go-playground/validator/v10"
 )
 
 type ExpenseCategoryHandler struct {
 	categoryManager *service.ExpenseCategoryManager
 	accountManager  *service.AccountManager
+	validator       *validator.Validate
 }
 
 func NewExpenseCategoryHandler(
 	categoryManager *service.ExpenseCategoryManager,
 	accountManager *service.AccountManager,
+	validator *validator.Validate,
 ) *ExpenseCategoryHandler {
 	return &ExpenseCategoryHandler{
 		categoryManager: categoryManager,
 		accountManager:  accountManager,
+		validator:       validator,
 	}
 }
 
@@ -35,6 +41,13 @@ func (eh *ExpenseCategoryHandler) Create(w http.ResponseWriter, r *http.Request)
 
 	var req CreateExpenseCategoryRequest
 	if !DecodeJSON(w, r, &req) {
+		return
+	}
+
+	req.Name = strings.TrimSpace(req.Name)
+
+	if err := eh.validator.Struct(req); err != nil {
+		WriteValidationErrors(w, err)
 		return
 	}
 

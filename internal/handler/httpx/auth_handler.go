@@ -8,15 +8,27 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
+
+	"github.com/go-playground/validator/v10"
 )
 
 type AuthHandler struct {
 	accountManager  *service.AccountManager
 	securityManager *security.Manager
+	validator       *validator.Validate
 }
 
-func NewAuthHandler(accountManager *service.AccountManager, securityManager *security.Manager) *AuthHandler {
-	return &AuthHandler{securityManager: securityManager, accountManager: accountManager}
+func NewAuthHandler(
+	accountManager *service.AccountManager,
+	securityManager *security.Manager,
+	validator *validator.Validate,
+) *AuthHandler {
+	return &AuthHandler{
+		securityManager: securityManager,
+		accountManager:  accountManager,
+		validator:       validator,
+	}
 }
 
 func (ah *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
@@ -24,6 +36,14 @@ func (ah *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	var req LoginRequest
 	if !DecodeJSON(w, r, &req) {
+		return
+	}
+
+	req.Email = strings.TrimSpace(req.Email)
+	req.Password = strings.TrimSpace(req.Password)
+
+	if err := ah.validator.Struct(req); err != nil {
+		WriteValidationErrors(w, err)
 		return
 	}
 

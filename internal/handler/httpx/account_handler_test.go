@@ -53,7 +53,7 @@ func newTestAccountHandler(repo *accountRepoMock) *AccountHandler {
 		JWTLifetime:  15 * time.Minute,
 	})
 
-	return NewAccountHandler(am, sm)
+	return NewAccountHandler(am, sm, NewValidator())
 }
 
 func withAccountUUIDCtx(req *http.Request, uid uuid.UUID) *http.Request {
@@ -236,6 +236,42 @@ func TestAccountHandler_Create(t *testing.T) {
 		}
 		if errResp.Error.Message != "email is invalid" {
 			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "email is invalid")
+		}
+	})
+
+	t.Run("returns 400 when password is too short", func(t *testing.T) {
+		saveCalled := false
+		repo := &accountRepoMock{
+			saveFn: func(ctx context.Context, a domain.Account) error {
+				saveCalled = true
+				return nil
+			},
+		}
+		handler := newTestAccountHandler(repo)
+
+		req := httptest.NewRequest(http.MethodPost, "/account/", strings.NewReader(`{
+			"first_name":"John",
+			"last_name":"Doe",
+			"email":"john.doe@test.com",
+			"password":"1234567"
+		}`))
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+		if saveCalled {
+			t.Fatal("repo.Save should not be called for invalid request")
+		}
+
+		var errResp ErrorResponse
+		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+			t.Fatalf("failed to decode error response JSON: %v", err)
+		}
+		if errResp.Error.Message != "password must be at least 8 characters" {
+			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "password must be at least 8 characters")
 		}
 	})
 
