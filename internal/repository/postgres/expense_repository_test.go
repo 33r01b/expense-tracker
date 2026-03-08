@@ -44,7 +44,7 @@ func createExpenseTestCategory(
 	c := domain.ExpenseCategory{
 		Uuid:        uuid.New(),
 		Name:        name,
-		Description: "for expense tests",
+		Description: strPtr("for expense tests"),
 		AccountUuid: accountUuid,
 		CreatedAt:   now,
 		UpdatedAt:   now,

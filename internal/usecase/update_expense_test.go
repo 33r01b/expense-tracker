@@ -301,3 +301,54 @@ func TestUpdateExpense_Execute_ForbiddenCategory(t *testing.T) {
 		t.Fatal("expenseWriter.Update should not be called for forbidden category")
 	}
 }
+
+func TestUpdateExpense_Execute_DescriptionNormalizationAndCopy(t *testing.T) {
+	ctx := context.Background()
+	accountUuid := uuid.New()
+	expenseUuid := uuid.New()
+
+	oldDescription := "old"
+	newDescription := "  new value  "
+
+	reader := &updateExpenseReaderMock{
+		getByUuidFn: func(ctx context.Context, inExpenseUuid uuid.UUID) (*domain.Expense, error) {
+			return &domain.Expense{
+				Uuid:        expenseUuid,
+				AccountUuid: accountUuid,
+				Description: &oldDescription,
+			}, nil
+		},
+	}
+	writer := &updateExpenseWriterMock{}
+	uc := NewUpdateExpense(reader, writer, &updateExpenseCategoryReaderForExpenseMock{}, &updateExpenseAccountReaderMock{})
+
+	updated, err := uc.Execute(ctx, UpdateExpenseInput{
+		AccountUuid: accountUuid,
+		ExpenseUuid: expenseUuid,
+		Description: types.OptionalNullable[string]{Set: true, Value: &newDescription},
+	})
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if updated == nil || updated.Description == nil || *updated.Description != "new value" {
+		t.Fatalf("Description = %v, want %q", updated.Description, "new value")
+	}
+
+	newDescription = "changed outside"
+	if updated.Description == nil || *updated.Description != "new value" {
+		t.Fatalf("Description should not change after source mutation, got %v", updated.Description)
+	}
+
+	blank := "   "
+	updated, err = uc.Execute(ctx, UpdateExpenseInput{
+		AccountUuid: accountUuid,
+		ExpenseUuid: expenseUuid,
+		Description: types.OptionalNullable[string]{Set: true, Value: &blank},
+	})
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if updated.Description != nil {
+		t.Fatalf("Description = %v, want nil for blank string", updated.Description)
+	}
+}

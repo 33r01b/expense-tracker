@@ -17,15 +17,19 @@ var (
 type ExpenseCategory struct {
 	Uuid        uuid.UUID
 	Name        string
-	Description string
+	Description *string
 	AccountUuid uuid.UUID
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
 
+func (c *ExpenseCategory) SetDescription(description *string) {
+	c.Description = normalizeOptionalString(description)
+}
+
 func NewExpenseCategory(
 	name string,
-	description string,
+	description *string,
 	accountUuid uuid.UUID,
 ) (*ExpenseCategory, error) {
 	name = strings.TrimSpace(name)
@@ -42,7 +46,7 @@ func NewExpenseCategory(
 	return &ExpenseCategory{
 		Uuid:        uuid.New(),
 		Name:        name,
-		Description: description,
+		Description: normalizeOptionalString(description),
 		AccountUuid: accountUuid,
 		CreatedAt:   now,
 		UpdatedAt:   now,

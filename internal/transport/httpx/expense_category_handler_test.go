@@ -240,8 +240,8 @@ func TestExpenseCategoryHandler_Create(t *testing.T) {
 		if envelope.Data.Name != "Food" {
 			t.Errorf("name = %q, want %q", envelope.Data.Name, "Food")
 		}
-		if envelope.Data.Description != "Meals" {
-			t.Errorf("description = %q, want %q", envelope.Data.Description, "Meals")
+		if envelope.Data.Description == nil || *envelope.Data.Description != "Meals" {
+			t.Errorf("description = %v, want %q", envelope.Data.Description, "Meals")
 		}
 		if envelope.Data.AccountUuid != accountUID {
 			t.Errorf("account_uuid = %v, want %v", envelope.Data.AccountUuid, accountUID)
@@ -353,7 +353,7 @@ func TestExpenseCategoryHandler_Get(t *testing.T) {
 					return &domain.ExpenseCategory{
 						Uuid:        categoryUID,
 						Name:        "Transport",
-						Description: "Taxi and metro",
+						Description: strPtr("Taxi and metro"),
 						AccountUuid: accountUID,
 						CreatedAt:   now,
 						UpdatedAt:   now,
@@ -546,20 +546,19 @@ func TestExpenseCategoryHandler_Update(t *testing.T) {
 		}
 	})
 
-	t.Run("returns 200 and updated category response for partial update", func(t *testing.T) {
-		accountUID := uuid.New()
-		categoryUID := uuid.New()
-		now := time.Date(2026, time.March, 1, 12, 0, 0, 0, time.UTC)
-		name := "  Updated food  "
+		t.Run("returns 200 and updated category response for partial update", func(t *testing.T) {
+			accountUID := uuid.New()
+			categoryUID := uuid.New()
+			now := time.Date(2026, time.March, 1, 12, 0, 0, 0, time.UTC)
 
-		handler := newExpenseCategoryHandlerForTest(
+			handler := newExpenseCategoryHandlerForTest(
 			&expenseCategoryAccountRepoMock{},
 			&expenseCategoryRepoMock{
 				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
 					return &domain.ExpenseCategory{
 						Uuid:        categoryUID,
 						Name:        "Food",
-						Description: "Meals",
+						Description: strPtr("Meals"),
 						AccountUuid: accountUID,
 						CreatedAt:   now.Add(-1 * time.Hour),
 						UpdatedAt:   now.Add(-1 * time.Hour),
@@ -569,8 +568,8 @@ func TestExpenseCategoryHandler_Update(t *testing.T) {
 					if category.Name != "Updated food" {
 						t.Fatalf("name = %q, want %q", category.Name, "Updated food")
 					}
-					if category.Description != "Meals" {
-						t.Fatalf("description = %q, want %q", category.Description, "Meals")
+					if category.Description == nil || *category.Description != "Meals" {
+						t.Fatalf("description = %v, want %q", category.Description, "Meals")
 					}
 					category.UpdatedAt = now
 					return nil
@@ -578,15 +577,7 @@ func TestExpenseCategoryHandler_Update(t *testing.T) {
 			},
 		)
 
-		body, err := json.Marshal(UpdateExpenseCategoryRequest{
-			Name:        &name,
-			Description: nil,
-		})
-		if err != nil {
-			t.Fatalf("json.Marshal() error = %v", err)
-		}
-
-		req := httptest.NewRequest(http.MethodPatch, "/categories/"+categoryUID.String(), strings.NewReader(string(body)))
+		req := httptest.NewRequest(http.MethodPatch, "/categories/"+categoryUID.String(), strings.NewReader(`{"name":"  Updated food  "}`))
 		req = requestWithURLParam(req, "categoryUuid", categoryUID.String())
 		req = requestWithAccountUUID(req, accountUID)
 		rec := httptest.NewRecorder()
@@ -604,8 +595,8 @@ func TestExpenseCategoryHandler_Update(t *testing.T) {
 		if envelope.Data.Name != "Updated food" {
 			t.Errorf("name = %q, want %q", envelope.Data.Name, "Updated food")
 		}
-		if envelope.Data.Description != "Meals" {
-			t.Errorf("description = %q, want %q", envelope.Data.Description, "Meals")
+		if envelope.Data.Description == nil || *envelope.Data.Description != "Meals" {
+			t.Errorf("description = %v, want %q", envelope.Data.Description, "Meals")
 		}
 		if envelope.Data.AccountUuid != accountUID {
 			t.Errorf("account_uuid = %v, want %v", envelope.Data.AccountUuid, accountUID)
@@ -626,7 +617,7 @@ func TestExpenseCategoryHandler_Update(t *testing.T) {
 					return &domain.ExpenseCategory{
 						Uuid:        categoryUID,
 						Name:        "Food",
-						Description: "Meals",
+						Description: strPtr("Meals"),
 						AccountUuid: accountUID,
 					}, nil
 				},
@@ -634,23 +625,15 @@ func TestExpenseCategoryHandler_Update(t *testing.T) {
 					if category.Name != "Food" {
 						t.Fatalf("name = %q, want %q", category.Name, "Food")
 					}
-					if category.Description != "Home meals" {
-						t.Fatalf("description = %q, want %q", category.Description, "Home meals")
+					if category.Description == nil || *category.Description != "Home meals" {
+						t.Fatalf("description = %v, want %q", category.Description, "Home meals")
 					}
 					return nil
 				},
 			},
 		)
 
-		body, err := json.Marshal(UpdateExpenseCategoryRequest{
-			Name:        nil,
-			Description: strPtr("Home meals"),
-		})
-		if err != nil {
-			t.Fatalf("json.Marshal() error = %v", err)
-		}
-
-		req := httptest.NewRequest(http.MethodPatch, "/categories/"+categoryUID.String(), strings.NewReader(string(body)))
+		req := httptest.NewRequest(http.MethodPatch, "/categories/"+categoryUID.String(), strings.NewReader(`{"description":"Home meals"}`))
 		req = requestWithURLParam(req, "categoryUuid", categoryUID.String())
 		req = requestWithAccountUUID(req, accountUID)
 		rec := httptest.NewRecorder()
@@ -713,7 +696,7 @@ func TestExpenseCategoryHandler_FindByAccount(t *testing.T) {
 						{
 							Uuid:        uuid.New(),
 							Name:        "Food",
-							Description: "Meals",
+							Description: strPtr("Meals"),
 							AccountUuid: accountUID,
 							CreatedAt:   now,
 							UpdatedAt:   now,
@@ -721,7 +704,7 @@ func TestExpenseCategoryHandler_FindByAccount(t *testing.T) {
 						{
 							Uuid:        uuid.New(),
 							Name:        "Transport",
-							Description: "Taxi",
+							Description: strPtr("Taxi"),
 							AccountUuid: accountUID,
 							CreatedAt:   now,
 							UpdatedAt:   now,

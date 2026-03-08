@@ -11,7 +11,7 @@ import (
 func TestNewExpenseCategory_Success(t *testing.T) {
 	accountUUID := uuid.New()
 
-	c, err := NewExpenseCategory(" Food ", "Everyday meals", accountUUID)
+	c, err := NewExpenseCategory(" Food ", strPtr("Everyday meals"), accountUUID)
 	if err != nil {
 		t.Fatalf("NewExpenseCategory() error = %v", err)
 	}
@@ -25,8 +25,8 @@ func TestNewExpenseCategory_Success(t *testing.T) {
 	if c.Name != "Food" {
 		t.Errorf("Name = %q, want %q", c.Name, "Food")
 	}
-	if c.Description != "Everyday meals" {
-		t.Errorf("Description = %q, want %q", c.Description, "Everyday meals")
+	if c.Description == nil || *c.Description != "Everyday meals" {
+		t.Errorf("Description = %v, want %q", c.Description, "Everyday meals")
 	}
 	if c.AccountUuid != accountUUID {
 		t.Errorf("AccountUuid = %v, want %v", c.AccountUuid, accountUUID)
@@ -63,7 +63,7 @@ func TestNewExpenseCategory_Invariants(t *testing.T) {
 	for _, tt := range tests {
 		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
-			c, err := NewExpenseCategory(tt.categoryName, "desc", tt.accountUUID)
+			c, err := NewExpenseCategory(tt.categoryName, strPtr("desc"), tt.accountUUID)
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("NewExpenseCategory() error = %v, want %v", err, tt.wantErr)
 			}

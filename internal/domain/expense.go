@@ -26,6 +26,10 @@ type Expense struct {
 	UpdatedAt    time.Time
 }
 
+func (e *Expense) SetDescription(description *string) {
+	e.Description = normalizeOptionalString(description)
+}
+
 func NewExpense(
 	amount int64,
 	name string,
@@ -49,7 +53,7 @@ func NewExpense(
 		Uuid:         uuid.New(),
 		Amount:       amount,
 		Name:         name,
-		Description:  description,
+		Description:  normalizeOptionalString(description),
 		AccountUuid:  accountUuid,
 		CategoryUuid: categoryUuid,
 		SpentAt:      spentAt,

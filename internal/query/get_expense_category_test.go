@@ -10,6 +10,10 @@ import (
 	"github.com/google/uuid"
 )
 
+func strPtr(v string) *string {
+	return &v
+}
+
 type expenseCategoryReaderMock struct {
 	getByUuidFn func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error)
 }
@@ -32,7 +36,7 @@ func TestGetExpenseCategoryByUuid_Execute_Success(t *testing.T) {
 	wantCategory := &domain.ExpenseCategory{
 		Uuid:        categoryUuid,
 		Name:        "Utilities",
-		Description: "Internet and electricity",
+		Description: strPtr("Internet and electricity"),
 		AccountUuid: accountUuid,
 	}
 

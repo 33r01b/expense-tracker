@@ -3,6 +3,7 @@ package usecase
 import (
 	"33r01b/expense-tracker/internal/domain"
 	"33r01b/expense-tracker/internal/security"
+	"33r01b/expense-tracker/internal/types"
 	"context"
 	"errors"
 	"testing"
@@ -56,7 +57,7 @@ func TestUpdateExpenseCategory_Execute_Success(t *testing.T) {
 	category := &domain.ExpenseCategory{
 		Uuid:        categoryUuid,
 		Name:        "Old name",
-		Description: "Old description",
+		Description: strPtr("Old description"),
 		AccountUuid: accountUuid,
 		UpdatedAt:   oldUpdatedAt,
 	}
@@ -86,7 +87,7 @@ func TestUpdateExpenseCategory_Execute_Success(t *testing.T) {
 		AccountUuid:  accountUuid,
 		CategoryUuid: categoryUuid,
 		Name:         &name,
-		Description:  &description,
+		Description:  types.OptionalNullable[string]{Set: true, Value: &description},
 	})
 	afterUpdate := time.Now().UTC().Truncate(time.Microsecond)
 	if err != nil {
@@ -107,8 +108,8 @@ func TestUpdateExpenseCategory_Execute_Success(t *testing.T) {
 	if gotCategory.Name != name {
 		t.Errorf("Name = %q, want %q", gotCategory.Name, name)
 	}
-	if gotCategory.Description != description {
-		t.Errorf("Description = %q, want %q", gotCategory.Description, description)
+	if gotCategory.Description == nil || *gotCategory.Description != description {
+		t.Errorf("Description = %v, want %q", gotCategory.Description, description)
 	}
 	if !gotCategory.UpdatedAt.After(oldUpdatedAt) {
 		t.Errorf("UpdatedAt = %v, want after %v", gotCategory.UpdatedAt, oldUpdatedAt)
@@ -129,7 +130,7 @@ func TestUpdateExpenseCategory_Execute_Partial(t *testing.T) {
 	category := &domain.ExpenseCategory{
 		Uuid:        categoryUuid,
 		Name:        "Old name",
-		Description: oldDescription,
+		Description: &oldDescription,
 		AccountUuid: accountUuid,
 		UpdatedAt:   oldUpdatedAt,
 	}
@@ -153,7 +154,7 @@ func TestUpdateExpenseCategory_Execute_Partial(t *testing.T) {
 		AccountUuid:  accountUuid,
 		CategoryUuid: categoryUuid,
 		Name:         &newName,
-		Description:  nil,
+		Description:  types.OptionalNullable[string]{Set: false, Value: nil},
 	})
 	if err != nil {
 		t.Fatalf("Execute() error = %v", err)
@@ -167,8 +168,8 @@ func TestUpdateExpenseCategory_Execute_Partial(t *testing.T) {
 	if gotCategory.Name != newName {
 		t.Errorf("Name = %q, want %q", gotCategory.Name, newName)
 	}
-	if gotCategory.Description != oldDescription {
-		t.Errorf("Description = %q, want %q", gotCategory.Description, oldDescription)
+	if gotCategory.Description == nil || *gotCategory.Description != oldDescription {
+		t.Errorf("Description = %v, want %q", gotCategory.Description, oldDescription)
 	}
 	if !gotCategory.UpdatedAt.After(oldUpdatedAt) {
 		t.Errorf("UpdatedAt = %v, want after %v", gotCategory.UpdatedAt, oldUpdatedAt)

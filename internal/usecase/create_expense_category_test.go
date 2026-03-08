@@ -45,7 +45,7 @@ func TestCreateExpenseCategory_Execute_Success(t *testing.T) {
 	in := CreateExpenseCategoryInput{
 		AccountUuid: accountUuid,
 		Name:        "Food",
-		Description: "Everyday meals",
+		Description: strPtr("Everyday meals"),
 	}
 
 	var gotCtx context.Context
@@ -87,8 +87,8 @@ func TestCreateExpenseCategory_Execute_Success(t *testing.T) {
 	if category.Name != in.Name {
 		t.Errorf("Name = %q, want %q", category.Name, in.Name)
 	}
-	if category.Description != in.Description {
-		t.Errorf("Description = %q, want %q", category.Description, in.Description)
+	if category.Description == nil || in.Description == nil || *category.Description != *in.Description {
+		t.Errorf("Description = %v, want %v", category.Description, in.Description)
 	}
 	if category.AccountUuid != accountUuid {
 		t.Errorf("AccountUuid = %v, want %v", category.AccountUuid, accountUuid)
@@ -101,7 +101,7 @@ func TestCreateExpenseCategory_Execute_RepoError(t *testing.T) {
 	in := CreateExpenseCategoryInput{
 		AccountUuid: accountUuid,
 		Name:        "Transport",
-		Description: "Taxi and metro",
+		Description: strPtr("Taxi and metro"),
 	}
 	wantErr := errors.New("save failed")
 
@@ -133,7 +133,7 @@ func TestCreateExpenseCategory_Execute_InvalidInput(t *testing.T) {
 	in := CreateExpenseCategoryInput{
 		AccountUuid: accountUuid,
 		Name:        " ",
-		Description: "Taxi and metro",
+		Description: strPtr("Taxi and metro"),
 	}
 
 	saveCalled := false

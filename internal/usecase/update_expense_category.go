@@ -3,6 +3,7 @@ package usecase
 import (
 	"33r01b/expense-tracker/internal/domain"
 	"33r01b/expense-tracker/internal/security"
+	"33r01b/expense-tracker/internal/types"
 	"context"
 	"time"
 
@@ -19,7 +20,7 @@ type UpdateExpenseCategoryInput struct {
 	AccountUuid  uuid.UUID
 	CategoryUuid uuid.UUID
 	Name         *string
-	Description  *string
+	Description  types.OptionalNullable[string]
 }
 
 func NewUpdateExpenseCategory(
@@ -51,8 +52,8 @@ func (u *UpdateExpenseCategory) Execute(
 		c.Name = *in.Name
 	}
 
-	if in.Description != nil {
-		c.Description = *in.Description
+	if in.Description.Set {
+		c.SetDescription(in.Description.Value)
 	}
 
 	c.UpdatedAt = time.Now().UTC().Truncate(time.Microsecond)

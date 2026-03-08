@@ -21,12 +21,12 @@ type LoginRequest struct {
 
 type CreateExpenseCategoryRequest struct {
 	Name        string `json:"name" validate:"required"`
-	Description string `json:"description"`
+	Description *string `json:"description"`
 }
 
 type UpdateExpenseCategoryRequest struct {
-	Name        *string `json:"name" validate:"omitempty,min=1"`
-	Description *string `json:"description"`
+	Name        *string                        `json:"name" validate:"omitempty,min=1"`
+	Description types.OptionalNullable[string] `json:"description"`
 }
 
 type CreateExpenseRequest struct {

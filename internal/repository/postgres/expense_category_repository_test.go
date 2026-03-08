@@ -11,6 +11,13 @@ import (
 	"github.com/google/uuid"
 )
 
+func categoryDescEqual(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
 func TestExpenseCategoryRepository_Save(t *testing.T) {
 	accountRepo, pool := setupTest(t)
 	repo := postgres.NewExpenseCategoryRepository(pool)
@@ -23,7 +30,7 @@ func TestExpenseCategoryRepository_Save(t *testing.T) {
 		category := domain.ExpenseCategory{
 			Uuid:        uuid.New(),
 			Name:        "Food",
-			Description: "Everyday meals",
+			Description: strPtr("Everyday meals"),
 			AccountUuid: account.Uuid,
 			CreatedAt:   now,
 			UpdatedAt:   now,
@@ -49,8 +56,8 @@ func TestExpenseCategoryRepository_Save(t *testing.T) {
 		if saved.Name != category.Name {
 			t.Errorf("Name = %q, want %q", saved.Name, category.Name)
 		}
-		if saved.Description != category.Description {
-			t.Errorf("Description = %q, want %q", saved.Description, category.Description)
+		if !categoryDescEqual(saved.Description, category.Description) {
+			t.Errorf("Description = %v, want %v", saved.Description, category.Description)
 		}
 		if saved.AccountUuid != category.AccountUuid {
 			t.Errorf("AccountUuid = %v, want %v", saved.AccountUuid, category.AccountUuid)
@@ -64,7 +71,7 @@ func TestExpenseCategoryRepository_Save(t *testing.T) {
 		first := domain.ExpenseCategory{
 			Uuid:        uuid.New(),
 			Name:        name,
-			Description: "First",
+			Description: strPtr("First"),
 			AccountUuid: account.Uuid,
 			CreatedAt:   now,
 			UpdatedAt:   now,
@@ -78,7 +85,7 @@ func TestExpenseCategoryRepository_Save(t *testing.T) {
 		second := domain.ExpenseCategory{
 			Uuid:        uuid.New(),
 			Name:        name,
-			Description: "Second",
+			Description: strPtr("Second"),
 			AccountUuid: account.Uuid,
 			CreatedAt:   now,
 			UpdatedAt:   now,
@@ -104,7 +111,7 @@ func TestExpenseCategoryRepository_GetByUuid(t *testing.T) {
 		category := domain.ExpenseCategory{
 			Uuid:        uuid.New(),
 			Name:        "Subscriptions",
-			Description: "Streaming services",
+			Description: strPtr("Streaming services"),
 			AccountUuid: account.Uuid,
 			CreatedAt:   now,
 			UpdatedAt:   now,
@@ -128,8 +135,8 @@ func TestExpenseCategoryRepository_GetByUuid(t *testing.T) {
 		if got.Name != category.Name {
 			t.Errorf("Name = %q, want %q", got.Name, category.Name)
 		}
-		if got.Description != category.Description {
-			t.Errorf("Description = %q, want %q", got.Description, category.Description)
+		if !categoryDescEqual(got.Description, category.Description) {
+			t.Errorf("Description = %v, want %v", got.Description, category.Description)
 		}
 		if got.AccountUuid != category.AccountUuid {
 			t.Errorf("AccountUuid = %v, want %v", got.AccountUuid, category.AccountUuid)
@@ -166,7 +173,7 @@ func TestExpenseCategoryRepository_Update(t *testing.T) {
 		category := domain.ExpenseCategory{
 			Uuid:        uuid.New(),
 			Name:        "Old",
-			Description: "Old description",
+			Description: strPtr("Old description"),
 			AccountUuid: account.Uuid,
 			CreatedAt:   now.Add(-1 * time.Hour),
 			UpdatedAt:   now.Add(-1 * time.Hour),
@@ -178,7 +185,7 @@ func TestExpenseCategoryRepository_Update(t *testing.T) {
 		}
 
 		category.Name = "New"
-		category.Description = "New description"
+		category.Description = strPtr("New description")
 		category.UpdatedAt = time.Now().UTC().Truncate(time.Microsecond)
 
 		if err := repo.Update(ctx, &category); err != nil {
@@ -192,8 +199,8 @@ func TestExpenseCategoryRepository_Update(t *testing.T) {
 		if got.Name != category.Name {
 			t.Errorf("Name = %q, want %q", got.Name, category.Name)
 		}
-		if got.Description != category.Description {
-			t.Errorf("Description = %q, want %q", got.Description, category.Description)
+		if !categoryDescEqual(got.Description, category.Description) {
+			t.Errorf("Description = %v, want %v", got.Description, category.Description)
 		}
 		if !got.UpdatedAt.Equal(category.UpdatedAt) {
 			t.Errorf("UpdatedAt = %v, want %v", got.UpdatedAt, category.UpdatedAt)
@@ -207,7 +214,7 @@ func TestExpenseCategoryRepository_Update(t *testing.T) {
 		err := repo.Update(cancelCtx, &domain.ExpenseCategory{
 			Uuid:        uuid.New(),
 			Name:        "Name",
-			Description: "Description",
+			Description: strPtr("Description"),
 			UpdatedAt:   time.Now().UTC().Truncate(time.Microsecond),
 		})
 		if err == nil {
@@ -222,7 +229,7 @@ func TestExpenseCategoryRepository_Update(t *testing.T) {
 		err := repo.Update(ctx, &domain.ExpenseCategory{
 			Uuid:        uuid.New(),
 			Name:        "Name",
-			Description: "Description",
+			Description: strPtr("Description"),
 			UpdatedAt:   time.Now().UTC().Truncate(time.Microsecond),
 		})
 		if err != nil {
@@ -244,7 +251,7 @@ func TestExpenseCategoryRepository_FindByAccount(t *testing.T) {
 		older := domain.ExpenseCategory{
 			Uuid:        uuid.New(),
 			Name:        "Older",
-			Description: "older row",
+			Description: strPtr("older row"),
 			AccountUuid: accountA.Uuid,
 			CreatedAt:   base.Add(-2 * time.Hour),
 			UpdatedAt:   base.Add(-2 * time.Hour),
@@ -252,7 +259,7 @@ func TestExpenseCategoryRepository_FindByAccount(t *testing.T) {
 		newer := domain.ExpenseCategory{
 			Uuid:        uuid.New(),
 			Name:        "Newer",
-			Description: "newer row",
+			Description: strPtr("newer row"),
 			AccountUuid: accountA.Uuid,
 			CreatedAt:   base.Add(-1 * time.Hour),
 			UpdatedAt:   base.Add(-1 * time.Hour),
@@ -260,7 +267,7 @@ func TestExpenseCategoryRepository_FindByAccount(t *testing.T) {
 		otherAccount := domain.ExpenseCategory{
 			Uuid:        uuid.New(),
 			Name:        "Other account",
-			Description: "must not appear",
+			Description: strPtr("must not appear"),
 			AccountUuid: accountB.Uuid,
 			CreatedAt:   base,
 			UpdatedAt:   base,
@@ -292,11 +299,11 @@ func TestExpenseCategoryRepository_FindByAccount(t *testing.T) {
 		if got[1].Uuid != older.Uuid {
 			t.Errorf("got[1].Uuid = %v, want %v", got[1].Uuid, older.Uuid)
 		}
-		if got[0].Description != newer.Description {
-			t.Errorf("got[0].Description = %q, want %q", got[0].Description, newer.Description)
+		if !categoryDescEqual(got[0].Description, newer.Description) {
+			t.Errorf("got[0].Description = %v, want %v", got[0].Description, newer.Description)
 		}
-		if got[1].Description != older.Description {
-			t.Errorf("got[1].Description = %q, want %q", got[1].Description, older.Description)
+		if !categoryDescEqual(got[1].Description, older.Description) {
+			t.Errorf("got[1].Description = %v, want %v", got[1].Description, older.Description)
 		}
 	})
 
@@ -323,7 +330,7 @@ func TestExpenseCategoryRepository_Delete(t *testing.T) {
 		category := domain.ExpenseCategory{
 			Uuid:        uuid.New(),
 			Name:        "To delete",
-			Description: "will be deleted",
+			Description: strPtr("will be deleted"),
 			AccountUuid: accountA.Uuid,
 			CreatedAt:   now,
 			UpdatedAt:   now,
@@ -349,7 +356,7 @@ func TestExpenseCategoryRepository_Delete(t *testing.T) {
 		category := domain.ExpenseCategory{
 			Uuid:        uuid.New(),
 			Name:        "Protected",
-			Description: "must stay",
+			Description: strPtr("must stay"),
 			AccountUuid: accountA.Uuid,
 			CreatedAt:   now,
 			UpdatedAt:   now,

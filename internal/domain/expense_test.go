@@ -34,6 +34,37 @@ func TestNewExpense_Success(t *testing.T) {
 	if e.AccountUuid != accountUUID {
 		t.Errorf("AccountUuid = %v, want %v", e.AccountUuid, accountUUID)
 	}
+	if e.Description == nil || *e.Description != "Business lunch" {
+		t.Errorf("Description = %v, want %q", e.Description, "Business lunch")
+	}
+}
+
+func TestNewExpense_DescriptionNormalizationAndCopy(t *testing.T) {
+	accountUUID := uuid.New()
+	spentAt := time.Now().UTC()
+
+	desc := "  note  "
+	e, err := NewExpense(1000, "Lunch", &desc, accountUUID, nil, spentAt)
+	if err != nil {
+		t.Fatalf("NewExpense() error = %v", err)
+	}
+	if e.Description == nil || *e.Description != "note" {
+		t.Fatalf("Description = %v, want %q", e.Description, "note")
+	}
+
+	desc = "changed outside"
+	if e.Description == nil || *e.Description != "note" {
+		t.Fatalf("Description should not change after source mutation, got %v", e.Description)
+	}
+
+	blank := "   "
+	e2, err := NewExpense(1000, "Lunch", &blank, accountUUID, nil, spentAt)
+	if err != nil {
+		t.Fatalf("NewExpense() error = %v", err)
+	}
+	if e2.Description != nil {
+		t.Fatalf("Description = %v, want nil for blank string", e2.Description)
+	}
 }
 
 func TestNewExpense_Invariants(t *testing.T) {

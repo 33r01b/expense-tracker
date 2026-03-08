@@ -18,10 +18,6 @@ import (
 	"github.com/google/uuid"
 )
 
-func expenseStringPtr(s string) *string {
-	return &s
-}
-
 type expenseHandlerAccountRepoMock struct {
 	getByUuidFn func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error)
 }
@@ -196,7 +192,7 @@ func TestExpenseHandler_Create(t *testing.T) {
 		reqBody, err := json.Marshal(CreateExpenseRequest{
 			Amount:       1500,
 			Name:         "Lunch",
-			Description:  expenseStringPtr("Business lunch"),
+			Description:  strPtr("Business lunch"),
 			CategoryUuid: &nilUUID,
 			SpentAt:      time.Date(2026, time.March, 1, 12, 0, 0, 0, time.UTC),
 		})
@@ -860,7 +856,7 @@ func TestExpenseHandler_Get(t *testing.T) {
 						Uuid:        expenseUID,
 						Amount:      999,
 						Name:        "Coffee",
-						Description: expenseStringPtr("Team sync"),
+						Description: strPtr("Team sync"),
 						AccountUuid: accountUID,
 						SpentAt:     now,
 						CreatedAt:   now,

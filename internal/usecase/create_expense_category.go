@@ -15,7 +15,7 @@ type CreateExpenseCategory struct {
 type CreateExpenseCategoryInput struct {
 	AccountUuid uuid.UUID
 	Name        string
-	Description string
+	Description *string
 }
 
 func NewCreateExpenseCategory(

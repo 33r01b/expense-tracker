@@ -60,7 +60,7 @@ func (u *UpdateExpense) Execute(ctx context.Context, in UpdateExpenseInput) (*do
 	}
 
 	if in.Description.Set {
-		e.Description = in.Description.Value
+		e.SetDescription(in.Description.Value)
 	}
 
 	if in.CategoryUuid.Set {

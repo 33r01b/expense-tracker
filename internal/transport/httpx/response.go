@@ -64,7 +64,7 @@ func NewAuthTokenResponse(t *auth.Token) AuthTokenResponse {
 type ExpenseCategoryResponse struct {
 	Uuid        uuid.UUID `json:"uuid"`
 	Name        string    `json:"name"`
-	Description string    `json:"description"`
+	Description *string   `json:"description"`
 	AccountUuid uuid.UUID `json:"account_uuid"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
