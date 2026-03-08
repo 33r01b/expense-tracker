@@ -341,7 +341,7 @@ func TestExpenseCategoryHandler_Get(t *testing.T) {
 		}
 	})
 
-	t.Run("returns 201 and category response", func(t *testing.T) {
+	t.Run("returns 200 and category response", func(t *testing.T) {
 		accountUID := uuid.New()
 		categoryUID := uuid.New()
 		now := time.Date(2026, time.February, 28, 13, 0, 0, 0, time.UTC)
@@ -369,8 +369,8 @@ func TestExpenseCategoryHandler_Get(t *testing.T) {
 
 		handler.Get(rec, req)
 
-		if rec.Code != http.StatusCreated {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 		}
 
 		var envelope DataResponse[ExpenseCategoryResponse]

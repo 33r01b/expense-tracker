@@ -844,7 +844,7 @@ func TestExpenseHandler_Get(t *testing.T) {
 		}
 	})
 
-	t.Run("returns 201 and expense response", func(t *testing.T) {
+	t.Run("returns 200 and expense response", func(t *testing.T) {
 		accountUID := uuid.New()
 		expenseUID := uuid.New()
 		now := time.Date(2026, time.March, 1, 15, 0, 0, 0, time.UTC)
@@ -873,8 +873,8 @@ func TestExpenseHandler_Get(t *testing.T) {
 
 		handler.Get(rec, req)
 
-		if rec.Code != http.StatusCreated {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 		}
 
 		var envelope DataResponse[ExpenseResponse]
@@ -981,7 +981,7 @@ func TestExpenseHandler_Find(t *testing.T) {
 		}
 	})
 
-	t.Run("returns 201 and expense list", func(t *testing.T) {
+	t.Run("returns 200 and expense list", func(t *testing.T) {
 		accountUID := uuid.New()
 		categoryUID := uuid.New()
 		from := time.Date(2026, time.March, 1, 0, 0, 0, 0, time.UTC)
@@ -1030,8 +1030,8 @@ func TestExpenseHandler_Find(t *testing.T) {
 
 		handler.Filter(rec, req)
 
-		if rec.Code != http.StatusCreated {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 		}
 
 		if gotFilter.AccountUuid != accountUID {

@@ -168,7 +168,7 @@ func (h *ExpenseCategoryHandler) Get(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	WriteSuccess(w, http.StatusCreated, NewExpenseCategoryResponse(c))
+	WriteSuccess(w, http.StatusOK, NewExpenseCategoryResponse(c))
 }
 
 func (h *ExpenseCategoryHandler) FindByAccount(w http.ResponseWriter, r *http.Request) {

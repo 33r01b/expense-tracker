@@ -96,11 +96,11 @@ type ExpenseResponse struct {
 	Amount       int64      `json:"amount"`
 	Name         string     `json:"name"`
 	Description  *string    `json:"description"`
-	AccountUuid  uuid.UUID  `json:"accountUuid"`
-	CategoryUuid *uuid.UUID `json:"categoryUuid"`
-	SpentAt      time.Time  `json:"spentAt"`
-	CreatedAt    time.Time  `json:"createdAt"`
-	UpdatedAt    time.Time  `json:"updatedAt"`
+	AccountUuid  uuid.UUID  `json:"account_uuid"`
+	CategoryUuid *uuid.UUID `json:"category_uuid"`
+	SpentAt      time.Time  `json:"spent_at"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
 func NewExpenseResponse(e *domain.Expense) ExpenseResponse {

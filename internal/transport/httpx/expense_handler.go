@@ -193,7 +193,7 @@ func (h *ExpenseHandler) Get(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	WriteSuccess(w, http.StatusCreated, NewExpenseResponse(e))
+	WriteSuccess(w, http.StatusOK, NewExpenseResponse(e))
 }
 
 func (h *ExpenseHandler) Filter(w http.ResponseWriter, r *http.Request) {
@@ -234,7 +234,7 @@ func (h *ExpenseHandler) Filter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	WriteSuccess(w, http.StatusCreated, NewExpenseResponseList(es))
+	WriteSuccess(w, http.StatusOK, NewExpenseResponseList(es))
 }
 
 func (h *ExpenseHandler) Delete(w http.ResponseWriter, r *http.Request) {
