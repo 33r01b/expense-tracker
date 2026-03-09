@@ -41,6 +41,7 @@ func (ah *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	req.Email = strings.TrimSpace(req.Email)
+	req.Email = strings.ToLower(req.Email)
 	req.Password = strings.TrimSpace(req.Password)
 
 	if err := ah.validator.Struct(req); err != nil {

@@ -6,7 +6,7 @@ import (
 )
 
 func TestNewAccount_Success(t *testing.T) {
-	a, err := NewAccount(" John ", " Doe ", " john.doe@test.com ", " hash ")
+	a, err := NewAccount(" John ", " Doe ", " John.Doe@TEST.com ", " hash ")
 	if err != nil {
 		t.Fatalf("NewAccount() error = %v", err)
 	}

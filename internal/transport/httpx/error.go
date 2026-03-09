@@ -29,6 +29,10 @@ func NotFoundError(msg string) *ApiError {
 	return &ApiError{Status: http.StatusNotFound, Code: "not_found", Message: msg}
 }
 
+func ConflictError(msg string, details any) *ApiError {
+	return &ApiError{Status: http.StatusConflict, Code: "conflict", Message: msg, Details: details}
+}
+
 func InternalError() *ApiError {
 	return &ApiError{Status: http.StatusInternalServerError, Code: "internal", Message: "internal error"}
 }

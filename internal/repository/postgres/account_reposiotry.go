@@ -4,8 +4,10 @@ import (
 	"33r01b/expense-tracker/internal/domain"
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -36,6 +38,11 @@ func (r *AccountRepository) Save(ctx context.Context, a domain.Account) error {
 	)
 
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return domain.NewAccountAlreadyExistsErrorByEmail(a.Email)
+		}
+
 		return err
 	}
 
@@ -71,6 +78,8 @@ func (r *AccountRepository) GetByUuid(ctx context.Context, accountUuid uuid.UUID
 }
 
 func (r *AccountRepository) GetByEmail(ctx context.Context, email string) (*domain.Account, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+
 	const q = `
 		SELECT uuid, first_name, last_name, email, password_hash, created_at, updated_at
 		FROM account

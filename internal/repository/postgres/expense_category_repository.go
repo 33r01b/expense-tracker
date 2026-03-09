@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -36,6 +37,11 @@ func (r *ExpenseCategoryRepository) Save(ctx context.Context, c *domain.ExpenseC
 	)
 
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return domain.NewExpenseCategoryAlreadyExistsErrorByName(c.Name)
+		}
+
 		return err
 	}
 
@@ -58,6 +64,11 @@ func (r *ExpenseCategoryRepository) Update(ctx context.Context, c *domain.Expens
 	)
 
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return domain.NewExpenseCategoryAlreadyExistsErrorByName(c.Name)
+		}
+
 		return err
 	}
 

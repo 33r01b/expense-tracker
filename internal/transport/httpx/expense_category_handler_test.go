@@ -203,6 +203,32 @@ func TestExpenseCategoryHandler_Create(t *testing.T) {
 		}
 	})
 
+	t.Run("returns 409 when category already exists", func(t *testing.T) {
+		accountUID := uuid.New()
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{
+				getByUuidFn: func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
+					return &domain.Account{Uuid: accountUID}, nil
+				},
+			},
+			&expenseCategoryRepoMock{
+				saveFn: func(ctx context.Context, category *domain.ExpenseCategory) error {
+					return domain.NewExpenseCategoryAlreadyExistsErrorByName(category.Name)
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/categories", strings.NewReader(`{"name":"Food","description":"Meals"}`))
+		req = requestWithAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusConflict {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusConflict)
+		}
+	})
+
 	t.Run("returns 201 and category response", func(t *testing.T) {
 		accountUID := uuid.New()
 		now := time.Date(2026, time.February, 28, 12, 0, 0, 0, time.UTC)
@@ -543,6 +569,37 @@ func TestExpenseCategoryHandler_Update(t *testing.T) {
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+		}
+	})
+
+	t.Run("returns 409 when updated category name already exists", func(t *testing.T) {
+		accountUID := uuid.New()
+		categoryUID := uuid.New()
+		handler := newExpenseCategoryHandlerForTest(
+			&expenseCategoryAccountRepoMock{},
+			&expenseCategoryRepoMock{
+				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {
+					return &domain.ExpenseCategory{
+						Uuid:        categoryUID,
+						Name:        "Food",
+						AccountUuid: accountUID,
+					}, nil
+				},
+				updateFn: func(ctx context.Context, category *domain.ExpenseCategory) error {
+					return domain.NewExpenseCategoryAlreadyExistsErrorByName(category.Name)
+				},
+			},
+		)
+
+		req := httptest.NewRequest(http.MethodPatch, "/categories/"+categoryUID.String(), strings.NewReader(`{"name":"Transport"}`))
+		req = requestWithURLParam(req, "categoryUuid", categoryUID.String())
+		req = requestWithAccountUUID(req, accountUID)
+		rec := httptest.NewRecorder()
+
+		handler.Update(rec, req)
+
+		if rec.Code != http.StatusConflict {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusConflict)
 		}
 	})
 

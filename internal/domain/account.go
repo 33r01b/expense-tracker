@@ -37,7 +37,7 @@ func NewAccount(firstName, lastName, email, passwordHash string) (*Account, erro
 		return nil, ErrAccountLastNameRequired
 	}
 
-	email = strings.TrimSpace(email)
+	email = strings.ToLower(strings.TrimSpace(email))
 	if email == "" {
 		return nil, ErrAccountEmailRequired
 	}
@@ -68,10 +68,22 @@ func (e AccountNotFoundError) Error() string {
 	return e.Message
 }
 
+type AccountAlreadyExistsError struct {
+	Message string
+}
+
+func (e AccountAlreadyExistsError) Error() string {
+	return e.Message
+}
+
 func NewAccountNotFoundErrorByUuid(uid uuid.UUID) AccountNotFoundError {
 	return AccountNotFoundError{Message: fmt.Sprintf("account with uuid: %s not found", uid.String())}
 }
 
 func NewAccountNotFoundErrorByEmail(email string) AccountNotFoundError {
 	return AccountNotFoundError{Message: fmt.Sprintf("account with email: %s not found", email)}
+}
+
+func NewAccountAlreadyExistsErrorByEmail(email string) AccountAlreadyExistsError {
+	return AccountAlreadyExistsError{Message: fmt.Sprintf("account with email: %s already exists", email)}
 }

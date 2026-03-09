@@ -84,7 +84,7 @@ func TestAccountHandler_Create(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/account/", strings.NewReader(`{
 			"first_name":"John",
 			"last_name":"Doe",
-			"email":"john.doe@test.com",
+			"email":"John.Doe@TEST.com",
 			"password":"securePassword123!"
 		}`))
 		rec := httptest.NewRecorder()
@@ -151,6 +151,40 @@ func TestAccountHandler_Create(t *testing.T) {
 		}
 		if errResp.Error.Message != "invalid json body" {
 			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "invalid json body")
+		}
+	})
+
+	t.Run("returns 409 when account already exists", func(t *testing.T) {
+		repo := &accountRepoMock{
+			saveFn: func(ctx context.Context, a domain.Account) error {
+				return domain.NewAccountAlreadyExistsErrorByEmail(a.Email)
+			},
+		}
+		handler := newTestAccountHandler(repo)
+
+		req := httptest.NewRequest(http.MethodPost, "/account/", strings.NewReader(`{
+			"first_name":"John",
+			"last_name":"Doe",
+			"email":"john.doe@test.com",
+			"password":"securePassword123!"
+		}`))
+		rec := httptest.NewRecorder()
+
+		handler.Create(rec, req)
+
+		if rec.Code != http.StatusConflict {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusConflict)
+		}
+
+		var errResp ErrorResponse
+		if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+			t.Fatalf("failed to decode error response JSON: %v", err)
+		}
+		if errResp.Error.Code != "conflict" {
+			t.Fatalf("error.code = %q, want %q", errResp.Error.Code, "conflict")
+		}
+		if errResp.Error.Message != "account already exists" {
+			t.Fatalf("error.message = %q, want %q", errResp.Error.Message, "account already exists")
 		}
 	})
 

@@ -4,6 +4,7 @@ import (
 	"33r01b/expense-tracker/internal/domain"
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -98,6 +99,11 @@ func TestAccountRepository_Save(t *testing.T) {
 			t.Cleanup(func() { cleanupAccount(t, pool, second.Uuid) })
 			t.Fatal("Save() expected error for duplicate email, got nil")
 		}
+
+		var alreadyExistsErr domain.AccountAlreadyExistsError
+		if !errors.As(err, &alreadyExistsErr) {
+			t.Fatalf("Save() error = %T, want %T", err, domain.AccountAlreadyExistsError{})
+		}
 	})
 
 	t.Run("returns error on duplicate uuid", func(t *testing.T) {
@@ -133,6 +139,11 @@ func TestAccountRepository_Save(t *testing.T) {
 		err = repo.Save(ctx, second)
 		if err == nil {
 			t.Fatal("Save() expected error for duplicate uuid, got nil")
+		}
+
+		var alreadyExistsErr domain.AccountAlreadyExistsError
+		if !errors.As(err, &alreadyExistsErr) {
+			t.Fatalf("Save() error = %T, want %T", err, domain.AccountAlreadyExistsError{})
 		}
 	})
 }
@@ -271,6 +282,35 @@ func TestAccountRepository_GetByEmail(t *testing.T) {
 		var notFoundErr domain.AccountNotFoundError
 		if !errors.As(err, &notFoundErr) {
 			t.Fatalf("GetByEmail() error = %T, want %T", err, domain.AccountNotFoundError{})
+		}
+	})
+
+	t.Run("finds account by email case-insensitively", func(t *testing.T) {
+		now := time.Now().UTC().Truncate(time.Microsecond)
+		account := domain.Account{
+			Uuid:         uuid.New(),
+			FirstName:    "John",
+			LastName:     "Doe",
+			Email:        "john.case+" + uuid.NewString() + "@test.com",
+			PasswordHash: "$argon2id$v=19$m=65536,t=3,p=2$c29tZXNhbHQ$hash",
+			CreatedAt:    now,
+			UpdatedAt:    now,
+		}
+		t.Cleanup(func() { cleanupAccount(t, pool, account.Uuid) })
+
+		if err := repo.Save(ctx, account); err != nil {
+			t.Fatalf("Save() error = %v", err)
+		}
+
+		got, err := repo.GetByEmail(ctx, "  "+strings.ToUpper(account.Email)+"  ")
+		if err != nil {
+			t.Fatalf("GetByEmail() error = %v", err)
+		}
+		if got == nil {
+			t.Fatal("GetByEmail() returned nil account")
+		}
+		if got.Uuid != account.Uuid {
+			t.Fatalf("Uuid = %v, want %v", got.Uuid, account.Uuid)
 		}
 	})
 }

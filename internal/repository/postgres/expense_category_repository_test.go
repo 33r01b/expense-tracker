@@ -96,6 +96,11 @@ func TestExpenseCategoryRepository_Save(t *testing.T) {
 			t.Cleanup(func() { cleanupExpenseCategory(t, pool, second.Uuid) })
 			t.Fatal("Save() expected error for duplicate category name in same account, got nil")
 		}
+
+		var alreadyExistsErr domain.ExpenseCategoryAlreadyExistsError
+		if !errors.As(err, &alreadyExistsErr) {
+			t.Fatalf("Save() error = %T, want %T", err, domain.ExpenseCategoryAlreadyExistsError{})
+		}
 	})
 }
 

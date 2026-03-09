@@ -5,6 +5,7 @@ import (
 	"33r01b/expense-tracker/internal/bootstrap"
 	"context"
 	"log"
+	"os"
 	"os/signal"
 	"syscall"
 )
@@ -35,7 +36,9 @@ func main() {
 
 	a.BeginShutdown()
 	if err := a.Shutdown(); err != nil {
-		return
+		log.Printf("failed to shutdown server gracefully: %v", err)
+		a.Close()
+		os.Exit(1)
 	}
 
 	log.Println("Server shut down gracefully.")

@@ -95,6 +95,39 @@ func TestAuthHandler_Login(t *testing.T) {
 		}
 	})
 
+	t.Run("normalizes email to lowercase before lookup", func(t *testing.T) {
+		passHash, err := password.Hash("securePassword123!")
+		if err != nil {
+			t.Fatalf("password.Hash() error = %v", err)
+		}
+
+		repo := &authAccountRepoMock{
+			getByEmailFn: func(ctx context.Context, email string) (*domain.Account, error) {
+				if email != "john.doe@test.com" {
+					t.Fatalf("email = %q, want %q", email, "john.doe@test.com")
+				}
+				return &domain.Account{
+					Uuid:         uuid.New(),
+					Email:        email,
+					PasswordHash: passHash,
+				}, nil
+			},
+		}
+		handler := newTestAuthHandler(repo)
+
+		req := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(`{
+			"email":"  John.Doe@TEST.com  ",
+			"password":"securePassword123!"
+		}`))
+		rec := httptest.NewRecorder()
+
+		handler.Login(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+	})
+
 	t.Run("returns 400 for invalid JSON", func(t *testing.T) {
 		handler := newTestAuthHandler(&authAccountRepoMock{})
 

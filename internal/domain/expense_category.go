@@ -61,9 +61,24 @@ func (e ExpenseCategoryNotFoundError) Error() string {
 	return e.Message
 }
 
+type ExpenseCategoryAlreadyExistsError struct {
+	Message string
+}
+
+func (e ExpenseCategoryAlreadyExistsError) Error() string {
+	return e.Message
+}
+
 func NewExpenseCategoryNotFoundErrorByUuid(uid uuid.UUID) ExpenseCategoryNotFoundError {
 	return ExpenseCategoryNotFoundError{Message: fmt.Sprintf(
 		"expense category with uuid: %s not found",
 		uid.String(),
+	)}
+}
+
+func NewExpenseCategoryAlreadyExistsErrorByName(name string) ExpenseCategoryAlreadyExistsError {
+	return ExpenseCategoryAlreadyExistsError{Message: fmt.Sprintf(
+		"expense category with name: %s already exists",
+		name,
 	)}
 }

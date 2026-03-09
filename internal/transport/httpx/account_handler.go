@@ -60,9 +60,16 @@ func (h *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Password:  req.Password,
 	})
 	if err != nil {
-		log.ErrorContext(ctx, fmt.Sprintf("failed to create account: %v", err))
-		WriteError(w, InternalError())
-		return
+		var alreadyExistsErr domain.AccountAlreadyExistsError
+		switch {
+		case errors.As(err, &alreadyExistsErr):
+			WriteError(w, ConflictError("account already exists", nil))
+			return
+		default:
+			log.ErrorContext(ctx, fmt.Sprintf("failed to create account: %v", err))
+			WriteError(w, InternalError())
+			return
+		}
 	}
 
 	token, err := h.securityManager.GenerateToken(a.Uuid)

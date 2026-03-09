@@ -70,9 +70,13 @@ func (h *ExpenseCategoryHandler) Create(w http.ResponseWriter, r *http.Request) 
 	})
 	if err != nil {
 		var accountNotFoundErr domain.AccountNotFoundError
+		var alreadyExistsErr domain.ExpenseCategoryAlreadyExistsError
 		switch {
 		case errors.As(err, &accountNotFoundErr):
 			WriteError(w, BadRequestError("account not found", nil))
+			return
+		case errors.As(err, &alreadyExistsErr):
+			WriteError(w, ConflictError("expense category already exists", nil))
 			return
 		default:
 			log.ErrorContext(ctx, fmt.Sprintf("failed to create expense category: %v", err))
@@ -122,9 +126,13 @@ func (h *ExpenseCategoryHandler) Update(w http.ResponseWriter, r *http.Request) 
 	})
 	if err != nil {
 		var notFoundErr domain.ExpenseCategoryNotFoundError
+		var alreadyExistsErr domain.ExpenseCategoryAlreadyExistsError
 		switch {
 		case errors.As(err, &notFoundErr):
 			WriteError(w, NotFoundError("expense category not found"))
+			return
+		case errors.As(err, &alreadyExistsErr):
+			WriteError(w, ConflictError("expense category already exists", nil))
 			return
 		case errors.Is(err, security.ErrForbidden):
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
