@@ -7,7 +7,7 @@ import (
 	"33r01b/expense-tracker/internal/security"
 	"33r01b/expense-tracker/internal/usecase"
 	"errors"
-	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -92,7 +92,7 @@ func (h *ExpenseHandler) Create(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 			return
 		default:
-			log.ErrorContext(ctx, fmt.Sprintf("failed to create expense: %v", err))
+			log.ErrorContext(ctx, "failed to create expense", slog.String("error", err.Error()))
 			WriteError(w, InternalError())
 			return
 		}
@@ -155,7 +155,7 @@ func (h *ExpenseHandler) Update(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 			return
 		default:
-			log.ErrorContext(ctx, fmt.Sprintf("failed to update expense: %v", err))
+			log.ErrorContext(ctx, "failed to update expense", slog.String("error", err.Error()))
 			WriteError(w, InternalError())
 			return
 		}
@@ -190,7 +190,7 @@ func (h *ExpenseHandler) Get(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 			return
 		default:
-			log.ErrorContext(ctx, fmt.Sprintf("failed to get expense: %v", err))
+			log.ErrorContext(ctx, "failed to get expense", slog.String("error", err.Error()))
 			WriteError(w, InternalError())
 			return
 		}
@@ -233,7 +233,7 @@ func (h *ExpenseHandler) Filter(w http.ResponseWriter, r *http.Request) {
 		},
 	)
 	if err != nil {
-		log.ErrorContext(ctx, fmt.Sprintf("failed to filter expenses: %v", err))
+		log.ErrorContext(ctx, "failed to filter expenses", slog.String("error", err.Error()))
 		WriteError(w, InternalError())
 		return
 	}
@@ -267,7 +267,7 @@ func (h *ExpenseHandler) Delete(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 			return
 		default:
-			log.ErrorContext(ctx, fmt.Sprintf("failed to delete expense: %v", err))
+			log.ErrorContext(ctx, "failed to delete expense", slog.String("error", err.Error()))
 			WriteError(w, InternalError())
 			return
 		}

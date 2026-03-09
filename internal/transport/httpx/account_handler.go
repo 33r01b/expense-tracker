@@ -7,7 +7,7 @@ import (
 	"33r01b/expense-tracker/internal/security"
 	"33r01b/expense-tracker/internal/usecase"
 	"errors"
-	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -66,7 +66,7 @@ func (h *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, ConflictError("account already exists", nil))
 			return
 		default:
-			log.ErrorContext(ctx, fmt.Sprintf("failed to create account: %v", err))
+			log.ErrorContext(ctx, "failed to create account", slog.String("error", err.Error()))
 			WriteError(w, InternalError())
 			return
 		}
@@ -74,7 +74,7 @@ func (h *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	token, err := h.securityManager.GenerateToken(a.Uuid)
 	if err != nil {
-		log.ErrorContext(ctx, fmt.Sprintf("failed to generate token, after account was created: %v", err))
+		log.ErrorContext(ctx, "failed to generate token, after account was created", slog.String("error", err.Error()))
 		WriteError(w, InternalError())
 		return
 	}
@@ -103,7 +103,7 @@ func (h *AccountHandler) Get(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		log.ErrorContext(ctx, fmt.Sprintf("failed to get account, error: %v", err))
+		log.ErrorContext(ctx, "failed to get account", slog.String("error", err.Error()))
 		WriteError(w, InternalError())
 		return
 	}

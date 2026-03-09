@@ -5,7 +5,7 @@ import (
 	"33r01b/expense-tracker/internal/logger"
 	"33r01b/expense-tracker/internal/security"
 	"context"
-	"fmt"
+	"log/slog"
 )
 
 type CreateAccountInput struct {
@@ -32,7 +32,7 @@ func (u CreateAccount) Execute(ctx context.Context, in CreateAccountInput) (*dom
 
 	passwordHash, err := u.securityManager.HashPassword(in.Password)
 	if err != nil {
-		log.ErrorContext(ctx, fmt.Sprintf("failed to hash account password: %v", err))
+		log.ErrorContext(ctx, "failed to hash account password", slog.String("error", err.Error()))
 		return nil, err
 	}
 

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime"
 	"net/http"
 
@@ -53,7 +54,7 @@ func ParseUuidFromURLParam(w http.ResponseWriter, r *http.Request, key string) (
 
 	uid, err := uuid.Parse(u)
 	if err != nil {
-		log.ErrorContext(ctx, fmt.Sprintf("failed to parse uuid: %v", err))
+		log.ErrorContext(ctx, "failed to parse uuid", slog.String("error", err.Error()))
 		WriteError(w, BadRequestError("invalid uuid", nil))
 		return zero, false
 	}

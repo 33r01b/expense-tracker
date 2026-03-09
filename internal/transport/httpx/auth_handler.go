@@ -6,7 +6,7 @@ import (
 	"33r01b/expense-tracker/internal/query"
 	"33r01b/expense-tracker/internal/security"
 	"errors"
-	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -57,14 +57,14 @@ func (ah *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		log.ErrorContext(ctx, fmt.Sprintf("failed to login, error: %v", err))
+		log.ErrorContext(ctx, "failed to login", slog.String("error", err.Error()))
 		WriteError(w, InternalError())
 		return
 	}
 
 	isSamePassword, err := ah.securityManager.ComparePassword(a.PasswordHash, req.Password)
 	if err != nil {
-		log.ErrorContext(ctx, fmt.Sprintf("failed to compare password for login, error: %v", err))
+		log.ErrorContext(ctx, "failed to compare password for login", slog.String("error", err.Error()))
 		WriteError(w, InternalError())
 		return
 	}
@@ -76,7 +76,7 @@ func (ah *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	token, err := ah.securityManager.GenerateToken(a.Uuid)
 	if err != nil {
-		log.ErrorContext(ctx, fmt.Sprintf("failed to generate token for login, error: %v", err))
+		log.ErrorContext(ctx, "failed to generate token for login", slog.String("error", err.Error()))
 		WriteError(w, InternalError())
 		return
 	}

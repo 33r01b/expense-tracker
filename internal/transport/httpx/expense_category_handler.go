@@ -7,7 +7,7 @@ import (
 	"33r01b/expense-tracker/internal/security"
 	"33r01b/expense-tracker/internal/usecase"
 	"errors"
-	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -79,7 +79,7 @@ func (h *ExpenseCategoryHandler) Create(w http.ResponseWriter, r *http.Request) 
 			WriteError(w, ConflictError("expense category already exists", nil))
 			return
 		default:
-			log.ErrorContext(ctx, fmt.Sprintf("failed to create expense category: %v", err))
+			log.ErrorContext(ctx, "failed to create expense category", slog.String("error", err.Error()))
 			WriteError(w, InternalError())
 			return
 		}
@@ -138,7 +138,7 @@ func (h *ExpenseCategoryHandler) Update(w http.ResponseWriter, r *http.Request) 
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 			return
 		default:
-			log.ErrorContext(ctx, fmt.Sprintf("failed to update expense category: %v", err))
+			log.ErrorContext(ctx, "failed to update expense category", slog.String("error", err.Error()))
 			WriteError(w, InternalError())
 			return
 		}
@@ -173,7 +173,7 @@ func (h *ExpenseCategoryHandler) Get(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 			return
 		default:
-			log.ErrorContext(ctx, fmt.Sprintf("failed to get expense category: %v", err))
+			log.ErrorContext(ctx, "failed to get expense category", slog.String("error", err.Error()))
 			WriteError(w, InternalError())
 			return
 		}
@@ -194,7 +194,7 @@ func (h *ExpenseCategoryHandler) FindByAccount(w http.ResponseWriter, r *http.Re
 
 	cs, err := h.findByAccount.Execute(ctx, accountUuid)
 	if err != nil {
-		log.ErrorContext(ctx, fmt.Sprintf("failed to get list of expense category by account: %v", err))
+		log.ErrorContext(ctx, "failed to get list of expense category by account", slog.String("error", err.Error()))
 		WriteError(w, InternalError())
 		return
 	}
@@ -228,7 +228,7 @@ func (h *ExpenseCategoryHandler) Delete(w http.ResponseWriter, r *http.Request) 
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 			return
 		default:
-			log.ErrorContext(ctx, fmt.Sprintf("failed to delete expense category: %v", err))
+			log.ErrorContext(ctx, "failed to delete expense category", slog.String("error", err.Error()))
 			WriteError(w, InternalError())
 			return
 		}
