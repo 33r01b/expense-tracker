@@ -5,10 +5,12 @@ DATABASE_DSN ?= postgres://app:app@postgres:5432/expense_tracker?sslmode=disable
 TEST_DATABASE_DSN ?= postgres://test:test@postgres-test:5432/expense_tracker?sslmode=disable
 MIGRATIONS_DIR ?= /migrations
 DOCKER_COMPOSE ?= docker compose
+SMOKE_BASE_URL ?= http://localhost:3000
+SMOKE_API_LOG ?= /tmp/expense-tracker-smoke-api.log
 
 .PHONY: help check-tools run lint up down test test-unit test-integration ci \
 	migrate-create migrate-up migrate-down test-migrate-up test-migrate-down test-db-reset \
-	test@migrate-up test@migrate-down
+	test@migrate-up test@migrate-down check-smoke-tools smoke-prep smoke
 
 help:
 	@echo "Available targets:"
@@ -23,11 +25,16 @@ help:
 	@echo "  test-migrate-up/down- Apply or rollback one test migration"
 	@echo "  test-db-reset       - Rollback and re-apply test migrations"
 	@echo "  ci                  - lint + test"
+	@echo "  smoke               - One-command smoke flow (db up + migrations + api + smoke script)"
 
 check-tools:
 	@command -v go >/dev/null || (echo "go is not installed" && exit 1)
 	@command -v golangci-lint >/dev/null || (echo "golangci-lint is not installed" && exit 1)
 	@command -v docker >/dev/null || (echo "docker is not installed" && exit 1)
+
+check-smoke-tools:
+	@command -v curl >/dev/null || (echo "curl is not installed" && exit 1)
+	@command -v jq >/dev/null || (echo "jq is not installed" && exit 1)
 
 run:
 	go run ./cmd/api
@@ -69,3 +76,19 @@ test-migrate-down:
 test-db-reset: test-migrate-down test-migrate-up
 
 ci: lint test
+
+smoke-prep: up migrate-up
+
+smoke: check-smoke-tools smoke-prep
+	@set -e; \
+	trap 'kill $$api_pid >/dev/null 2>&1 || true' EXIT; \
+	CONFIG_PATH=.env go run ./cmd/api > "$(SMOKE_API_LOG)" 2>&1 & api_pid=$$!; \
+	for i in $$(seq 1 30); do \
+		if curl -fsS "$(SMOKE_BASE_URL)/monitor/health" >/dev/null 2>&1; then break; fi; \
+		if [ $$i -eq 30 ]; then \
+			echo "api did not become ready, see $(SMOKE_API_LOG)"; \
+			exit 1; \
+		fi; \
+		sleep 1; \
+	done; \
+	BASE_URL="$(SMOKE_BASE_URL)" ./scripts/smoke.sh

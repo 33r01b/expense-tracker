@@ -449,6 +449,79 @@ func TestExpenseRepository_FindByFilter(t *testing.T) {
 			t.Fatalf("FindByFilter() len = %d, want 50 (default limit for too large value)", len(got))
 		}
 	})
+
+	t.Run("supports single-day inclusive range with category filter", func(t *testing.T) {
+		sameDateTime := time.Date(2026, time.March, 9, 15, 30, 0, 0, time.UTC)
+		otherDateTime := time.Date(2026, time.March, 10, 15, 30, 0, 0, time.UTC)
+
+		inRange := domain.Expense{
+			Uuid:         uuid.New(),
+			Amount:       500,
+			Name:         "same day",
+			Description:  strPtr("must be included"),
+			AccountUuid:  accountA.Uuid,
+			CategoryUuid: &categoryA1.Uuid,
+			SpentAt:      sameDateTime,
+			CreatedAt:    base,
+			UpdatedAt:    base,
+		}
+		outOfRange := domain.Expense{
+			Uuid:         uuid.New(),
+			Amount:       600,
+			Name:         "other day",
+			Description:  strPtr("must be excluded"),
+			AccountUuid:  accountA.Uuid,
+			CategoryUuid: &categoryA1.Uuid,
+			SpentAt:      otherDateTime,
+			CreatedAt:    base,
+			UpdatedAt:    base,
+		}
+
+		for _, e := range []domain.Expense{inRange, outOfRange} {
+			e := e
+			t.Cleanup(func() { cleanupExpense(t, pool, e.Uuid) })
+			if err := repo.Save(ctx, &e); err != nil {
+				t.Fatalf("Save(%s) error = %v", e.Name, err)
+			}
+		}
+
+		got, err := repo.FindByFilter(
+			ctx,
+			query.ExpenseFilter{
+					AccountUuid:  accountA.Uuid,
+					CategoryUuid: &categoryA1.Uuid,
+					From:         &sameDateTime,
+					To:           &sameDateTime,
+				},
+			query.Pagination{Limit: 10, Offset: 0},
+		)
+		if err != nil {
+			t.Fatalf("FindByFilter() error = %v", err)
+		}
+		if len(got) != 1 {
+			t.Fatalf("FindByFilter() len = %d, want 1", len(got))
+		}
+		if got[0].Uuid != inRange.Uuid {
+			t.Errorf("got[0].Uuid = %v, want %v", got[0].Uuid, inRange.Uuid)
+		}
+	})
+
+	t.Run("applies offset with deterministic order", func(t *testing.T) {
+		got, err := repo.FindByFilter(
+			ctx,
+			query.ExpenseFilter{AccountUuid: accountA.Uuid},
+			query.Pagination{Limit: 1, Offset: 1},
+		)
+		if err != nil {
+			t.Fatalf("FindByFilter() error = %v", err)
+		}
+		if len(got) != 1 {
+			t.Fatalf("FindByFilter() len = %d, want 1", len(got))
+		}
+		if got[0].Uuid != expenseOldA.Uuid {
+			t.Errorf("got[0].Uuid = %v, want %v", got[0].Uuid, expenseOldA.Uuid)
+		}
+	})
 }
 
 func TestExpenseRepository_Delete(t *testing.T) {

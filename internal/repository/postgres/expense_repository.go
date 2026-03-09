@@ -127,22 +127,23 @@ func (r *ExpenseRepository) FindByFilter(
 	sb.WriteString("SELECT uuid, amount, name, description, account_uuid, category_uuid, spent_at, created_at, updated_at\n")
 	sb.WriteString("FROM expense\n")
 
-	// обязательное условие
-	args = append(args, filter.AccountUuid.String())
+	// required condition
+	args = append(args, filter.AccountUuid)
 	where = append(where, fmt.Sprintf("account_uuid = $%d", len(args)))
 
 	if filter.CategoryUuid != nil {
-		args = append(args, filter.CategoryUuid.String())
+		args = append(args, *filter.CategoryUuid)
 		where = append(where, fmt.Sprintf("category_uuid = $%d", len(args)))
 	}
 
 	if filter.From != nil {
-		args = append(args, filter.From)
+		args = append(args, *filter.From)
 		where = append(where, fmt.Sprintf("spent_at >= $%d", len(args)))
 	}
 
 	if filter.To != nil {
-		args = append(args, filter.To)
+		to := filter.To.AddDate(0, 0, 1)
+		args = append(args, to)
 		where = append(where, fmt.Sprintf("spent_at < $%d", len(args)))
 	}
 

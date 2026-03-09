@@ -152,6 +152,28 @@ func TestExpenseHandler_Create(t *testing.T) {
 		}
 	})
 
+	t.Run("returns 400 when from or to is not YYYY-MM-DD", func(t *testing.T) {
+		handler := newExpenseHandlerForTest(
+			&expenseHandlerAccountRepoMock{},
+			&expenseHandlerExpenseRepoMock{},
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/expense/find", strings.NewReader(`{
+			"from":"2026-03-10T00:00:00Z",
+			"to":"2026-03-31",
+			"limit":10,
+			"offset":0
+		}`))
+		req = requestWithExpenseAccountUUID(req, uuid.New())
+		rec := httptest.NewRecorder()
+
+		handler.Filter(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+	})
+
 	t.Run("returns 400 when amount is zero", func(t *testing.T) {
 		handler := newExpenseHandlerForTest(
 			&expenseHandlerAccountRepoMock{
@@ -167,7 +189,7 @@ func TestExpenseHandler_Create(t *testing.T) {
 			"amount":0,
 			"name":"Lunch",
 			"description":"Business lunch",
-			"spent_at":"2026-03-01T12:00:00Z"
+			"spent_at":"2026-03-01"
 		}`))
 		req = requestWithExpenseAccountUUID(req, uuid.New())
 		rec := httptest.NewRecorder()
@@ -189,16 +211,13 @@ func TestExpenseHandler_Create(t *testing.T) {
 
 	t.Run("returns 400 when category uuid is nil uuid", func(t *testing.T) {
 		nilUUID := uuid.Nil
-		reqBody, err := json.Marshal(CreateExpenseRequest{
-			Amount:       1500,
-			Name:         "Lunch",
-			Description:  strPtr("Business lunch"),
-			CategoryUuid: &nilUUID,
-			SpentAt:      time.Date(2026, time.March, 1, 12, 0, 0, 0, time.UTC),
-		})
-		if err != nil {
-			t.Fatalf("json.Marshal() error = %v", err)
-		}
+		reqBody := `{
+			"amount":1500,
+			"name":"Lunch",
+			"description":"Business lunch",
+			"category_uuid":"` + nilUUID.String() + `",
+			"spent_at":"2026-03-01"
+		}`
 
 		handler := newExpenseHandlerWithCategoryRepo(
 			&expenseHandlerAccountRepoMock{
@@ -221,7 +240,7 @@ func TestExpenseHandler_Create(t *testing.T) {
 			},
 		)
 
-		req := httptest.NewRequest(http.MethodPost, "/expense", strings.NewReader(string(reqBody)))
+		req := httptest.NewRequest(http.MethodPost, "/expense", strings.NewReader(reqBody))
 		req = requestWithExpenseAccountUUID(req, uuid.New())
 		rec := httptest.NewRecorder()
 
@@ -272,7 +291,7 @@ func TestExpenseHandler_Create(t *testing.T) {
 			"name":"Lunch",
 			"description":"Business lunch",
 			"category_uuid":"`+categoryUID.String()+`",
-			"spent_at":"2026-03-01T12:00:00Z"
+			"spent_at":"2026-03-01"
 		}`))
 		req = requestWithExpenseAccountUUID(req, accountUID)
 		rec := httptest.NewRecorder()
@@ -312,7 +331,7 @@ func TestExpenseHandler_Create(t *testing.T) {
 			"name":"Lunch",
 			"description":"Business lunch",
 			"category_uuid":"`+categoryUID.String()+`",
-			"spent_at":"2026-03-01T12:00:00Z"
+			"spent_at":"2026-03-01"
 		}`))
 		req = requestWithExpenseAccountUUID(req, accountUID)
 		rec := httptest.NewRecorder()
@@ -347,7 +366,7 @@ func TestExpenseHandler_Create(t *testing.T) {
 			"amount":1500,
 			"name":"Lunch",
 			"description":"Business lunch",
-			"spent_at":"2026-03-01T12:00:00Z"
+			"spent_at":"2026-03-01"
 		}`))
 		req = requestWithExpenseAccountUUID(req, accountUID)
 		rec := httptest.NewRecorder()
@@ -378,7 +397,7 @@ func TestExpenseHandler_Create(t *testing.T) {
 			"amount":1500,
 			"name":"Lunch",
 			"description":"Business lunch",
-			"spent_at":"2026-03-01T12:00:00Z"
+			"spent_at":"2026-03-01"
 		}`))
 		req = requestWithExpenseAccountUUID(req, accountUID)
 		rec := httptest.NewRecorder()
@@ -393,7 +412,7 @@ func TestExpenseHandler_Create(t *testing.T) {
 	t.Run("returns 201 and expense response", func(t *testing.T) {
 		accountUID := uuid.New()
 		categoryUID := uuid.New()
-		spentAt := time.Date(2026, time.March, 1, 12, 0, 0, 0, time.UTC)
+		spentAt := "2026-03-01"
 
 		handler := newExpenseHandlerWithCategoryRepo(
 			&expenseHandlerAccountRepoMock{
@@ -421,8 +440,8 @@ func TestExpenseHandler_Create(t *testing.T) {
 			"name":" Lunch ",
 			"description":"Business lunch",
 			"category_uuid":"`+categoryUID.String()+`",
-			"spent_at":"2026-03-01T12:00:00Z"
-		}`))
+			"spent_at":"2026-03-01"
+			}`))
 		req = requestWithExpenseAccountUUID(req, accountUID)
 		rec := httptest.NewRecorder()
 
@@ -448,7 +467,7 @@ func TestExpenseHandler_Create(t *testing.T) {
 		if envelope.Data.CategoryUuid == nil || *envelope.Data.CategoryUuid != categoryUID {
 			t.Errorf("category_uuid = %v, want %v", envelope.Data.CategoryUuid, categoryUID)
 		}
-		if !envelope.Data.SpentAt.Equal(spentAt) {
+		if envelope.Data.SpentAt != spentAt {
 			t.Errorf("spent_at = %v, want %v", envelope.Data.SpentAt, spentAt)
 		}
 	})
@@ -461,7 +480,7 @@ func TestExpenseHandler_Update(t *testing.T) {
 			&expenseHandlerExpenseRepoMock{},
 		)
 
-		req := httptest.NewRequest(http.MethodPatch, "/expense/"+uuid.NewString(), strings.NewReader(`{"name":"Lunch","spent_at":"2026-03-01T12:00:00Z"}`))
+		req := httptest.NewRequest(http.MethodPatch, "/expense/"+uuid.NewString(), strings.NewReader(`{"name":"Lunch","spent_at":"2026-03-01"}`))
 		req = requestWithExpenseURLParam(req, "expenseUuid", uuid.NewString())
 		rec := httptest.NewRecorder()
 
@@ -478,7 +497,7 @@ func TestExpenseHandler_Update(t *testing.T) {
 			&expenseHandlerExpenseRepoMock{},
 		)
 
-		req := httptest.NewRequest(http.MethodPatch, "/expense/not-a-uuid", strings.NewReader(`{"name":"Lunch","spent_at":"2026-03-01T12:00:00Z"}`))
+		req := httptest.NewRequest(http.MethodPatch, "/expense/not-a-uuid", strings.NewReader(`{"name":"Lunch","spent_at":"2026-03-01"}`))
 		req = requestWithExpenseURLParam(req, "expenseUuid", "not-a-uuid")
 		req = requestWithExpenseAccountUUID(req, uuid.New())
 		rec := httptest.NewRecorder()
@@ -519,7 +538,7 @@ func TestExpenseHandler_Update(t *testing.T) {
 			},
 		)
 
-		req := httptest.NewRequest(http.MethodPatch, "/expense/"+uuid.NewString(), strings.NewReader(`{"name":"   ","spent_at":"2026-03-01T12:00:00Z"}`))
+		req := httptest.NewRequest(http.MethodPatch, "/expense/"+uuid.NewString(), strings.NewReader(`{"name":"   ","spent_at":"2026-03-01"}`))
 		req = requestWithExpenseURLParam(req, "expenseUuid", uuid.NewString())
 		req = requestWithExpenseAccountUUID(req, uuid.New())
 		rec := httptest.NewRecorder()
@@ -552,7 +571,7 @@ func TestExpenseHandler_Update(t *testing.T) {
 
 		req := httptest.NewRequest(http.MethodPatch, "/expense/"+expenseUID.String(), strings.NewReader(`{
 			"name":"Lunch",
-			"spent_at":"2026-03-01T12:00:00Z",
+			"spent_at":"2026-03-01",
 			"category_uuid":"`+categoryUID.String()+`"
 		}`))
 		req = requestWithExpenseURLParam(req, "expenseUuid", expenseUID.String())
@@ -580,7 +599,7 @@ func TestExpenseHandler_Update(t *testing.T) {
 			},
 		)
 
-		req := httptest.NewRequest(http.MethodPatch, "/expense/"+expenseUID.String(), strings.NewReader(`{"name":"Lunch","spent_at":"2026-03-01T12:00:00Z"}`))
+		req := httptest.NewRequest(http.MethodPatch, "/expense/"+expenseUID.String(), strings.NewReader(`{"name":"Lunch","spent_at":"2026-03-01"}`))
 		req = requestWithExpenseURLParam(req, "expenseUuid", expenseUID.String())
 		req = requestWithExpenseAccountUUID(req, accountUID)
 		rec := httptest.NewRecorder()
@@ -607,7 +626,7 @@ func TestExpenseHandler_Update(t *testing.T) {
 			},
 		)
 
-		req := httptest.NewRequest(http.MethodPatch, "/expense/"+expenseUID.String(), strings.NewReader(`{"name":"Lunch","spent_at":"2026-03-01T12:00:00Z"}`))
+		req := httptest.NewRequest(http.MethodPatch, "/expense/"+expenseUID.String(), strings.NewReader(`{"name":"Lunch","spent_at":"2026-03-01"}`))
 		req = requestWithExpenseURLParam(req, "expenseUuid", expenseUID.String())
 		req = requestWithExpenseAccountUUID(req, accountUID)
 		rec := httptest.NewRecorder()
@@ -623,7 +642,7 @@ func TestExpenseHandler_Update(t *testing.T) {
 		accountUID := uuid.New()
 		expenseUID := uuid.New()
 		categoryUID := uuid.New()
-		spentAt := time.Date(2026, time.March, 2, 12, 0, 0, 0, time.UTC)
+		spentAt := "2026-03-02"
 		description := "Updated description"
 
 		var updated *domain.Expense
@@ -657,7 +676,7 @@ func TestExpenseHandler_Update(t *testing.T) {
 			"name":" Updated name ",
 			"description":"`+description+`",
 			"category_uuid":"`+categoryUID.String()+`",
-			"spent_at":"2026-03-02T12:00:00Z"
+			"spent_at":"2026-03-02"
 		}`))
 		req = requestWithExpenseURLParam(req, "expenseUuid", expenseUID.String())
 		req = requestWithExpenseAccountUUID(req, accountUID)
@@ -691,7 +710,7 @@ func TestExpenseHandler_Update(t *testing.T) {
 		if envelope.Data.CategoryUuid == nil || *envelope.Data.CategoryUuid != categoryUID {
 			t.Errorf("category_uuid = %v, want %v", envelope.Data.CategoryUuid, categoryUID)
 		}
-		if !envelope.Data.SpentAt.Equal(spentAt) {
+		if envelope.Data.SpentAt != spentAt {
 			t.Errorf("spent_at = %v, want %v", envelope.Data.SpentAt, spentAt)
 		}
 	})
@@ -701,7 +720,7 @@ func TestExpenseHandler_Update(t *testing.T) {
 		expenseUID := uuid.New()
 		oldCategoryUID := uuid.New()
 		oldDescription := "has description"
-		spentAt := time.Date(2026, time.March, 3, 12, 0, 0, 0, time.UTC)
+		spentAt := time.Date(2026, time.March, 3, 0, 0, 0, 0, time.UTC)
 
 		var updated *domain.Expense
 
@@ -730,7 +749,7 @@ func TestExpenseHandler_Update(t *testing.T) {
 			"name":"Updated name",
 			"description":null,
 			"category_uuid":null,
-			"spent_at":"2026-03-03T12:00:00Z"
+			"spent_at":"2026-03-03"
 		}`))
 		req = requestWithExpenseURLParam(req, "expenseUuid", expenseUID.String())
 		req = requestWithExpenseAccountUUID(req, accountUID)
@@ -936,8 +955,8 @@ func TestExpenseHandler_Find(t *testing.T) {
 		)
 
 		req := httptest.NewRequest(http.MethodPost, "/expense/find", strings.NewReader(`{
-			"from":"2026-03-10T00:00:00Z",
-			"to":"2026-03-01T00:00:00Z",
+			"from":"2026-03-10",
+			"to":"2026-03-01",
 			"limit":10,
 			"offset":0
 		}`))
@@ -985,7 +1004,7 @@ func TestExpenseHandler_Find(t *testing.T) {
 		accountUID := uuid.New()
 		categoryUID := uuid.New()
 		from := time.Date(2026, time.March, 1, 0, 0, 0, 0, time.UTC)
-		to := time.Date(2026, time.March, 31, 23, 59, 59, 0, time.UTC)
+		to := time.Date(2026, time.March, 31, 0, 0, 0, 0, time.UTC)
 		now := time.Date(2026, time.March, 5, 10, 0, 0, 0, time.UTC)
 
 		var gotFilter query.ExpenseFilter
@@ -1013,18 +1032,15 @@ func TestExpenseHandler_Find(t *testing.T) {
 			},
 		)
 
-		reqBody, err := json.Marshal(FilterExpenseRequest{
-			CategoryUuid: &categoryUID,
-			From:         &from,
-			To:           &to,
-			Limit:        25,
-			Offset:       5,
-		})
-		if err != nil {
-			t.Fatalf("json.Marshal() error = %v", err)
-		}
+		reqBody := `{
+			"category_uuid":"` + categoryUID.String() + `",
+			"from":"2026-03-01",
+			"to":"2026-03-31",
+			"limit":25,
+			"offset":5
+		}`
 
-		req := httptest.NewRequest(http.MethodPost, "/expense/find", strings.NewReader(string(reqBody)))
+		req := httptest.NewRequest(http.MethodPost, "/expense/find", strings.NewReader(reqBody))
 		req = requestWithExpenseAccountUUID(req, accountUID)
 		rec := httptest.NewRecorder()
 
