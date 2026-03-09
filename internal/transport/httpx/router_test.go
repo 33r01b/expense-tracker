@@ -1,13 +1,13 @@
 package httpx
 
 import (
-	"33r01b/expense-tracker/internal/config"
-	"33r01b/expense-tracker/internal/domain"
-	"33r01b/expense-tracker/internal/query"
-	"33r01b/expense-tracker/internal/security"
-	"33r01b/expense-tracker/internal/usecase"
 	"context"
 	"errors"
+	"github.com/33r01b/expense-tracker/internal/config"
+	"github.com/33r01b/expense-tracker/internal/domain"
+	"github.com/33r01b/expense-tracker/internal/query"
+	"github.com/33r01b/expense-tracker/internal/security"
+	"github.com/33r01b/expense-tracker/internal/usecase"
 	"io"
 	"log/slog"
 	"net/http"

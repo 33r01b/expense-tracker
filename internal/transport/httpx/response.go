@@ -1,8 +1,8 @@
 package httpx
 
 import (
-	"33r01b/expense-tracker/internal/domain"
-	"33r01b/expense-tracker/internal/security/auth"
+	"github.com/33r01b/expense-tracker/internal/domain"
+	"github.com/33r01b/expense-tracker/internal/security/auth"
 	"time"
 
 	"github.com/google/uuid"

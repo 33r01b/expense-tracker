@@ -1,12 +1,12 @@
 package httpx
 
 import (
-	"33r01b/expense-tracker/internal/logger"
-	"33r01b/expense-tracker/internal/security/auth"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/33r01b/expense-tracker/internal/logger"
+	"github.com/33r01b/expense-tracker/internal/security/auth"
 	"io"
 	"log/slog"
 	"mime"

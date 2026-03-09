@@ -1,8 +1,8 @@
 package httpx
 
 import (
-	"33r01b/expense-tracker/internal/config"
-	"33r01b/expense-tracker/internal/security"
+	"github.com/33r01b/expense-tracker/internal/config"
+	"github.com/33r01b/expense-tracker/internal/security"
 	"log/slog"
 	"net/http"
 

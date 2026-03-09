@@ -1,9 +1,9 @@
 package httpserver
 
 import (
-	"33r01b/expense-tracker/internal/config"
 	"context"
 	"fmt"
+	"github.com/33r01b/expense-tracker/internal/config"
 	"net"
 	"net/http"
 )

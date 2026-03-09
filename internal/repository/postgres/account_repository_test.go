@@ -1,9 +1,9 @@
 package postgres_test
 
 import (
-	"33r01b/expense-tracker/internal/domain"
 	"context"
 	"errors"
+	"github.com/33r01b/expense-tracker/internal/domain"
 	"strings"
 	"testing"
 	"time"

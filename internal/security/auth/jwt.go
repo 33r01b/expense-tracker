@@ -1,8 +1,8 @@
 package auth
 
 import (
-	"33r01b/expense-tracker/internal/config"
 	"fmt"
+	"github.com/33r01b/expense-tracker/internal/config"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"

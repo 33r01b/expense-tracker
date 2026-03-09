@@ -1,7 +1,7 @@
 package bootstrap
 
 import (
-	"33r01b/expense-tracker/internal/config"
+	"github.com/33r01b/expense-tracker/internal/config"
 )
 
 func Bootstrap() (*config.Config, error) {

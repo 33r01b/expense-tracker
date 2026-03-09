@@ -1,9 +1,9 @@
 package main
 
 import (
-	"33r01b/expense-tracker/internal/app"
-	"33r01b/expense-tracker/internal/bootstrap"
 	"context"
+	"github.com/33r01b/expense-tracker/internal/app"
+	"github.com/33r01b/expense-tracker/internal/bootstrap"
 	"log"
 	"os"
 	"os/signal"

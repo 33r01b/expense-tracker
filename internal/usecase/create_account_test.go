@@ -1,11 +1,11 @@
 package usecase
 
 import (
-	"33r01b/expense-tracker/internal/config"
-	"33r01b/expense-tracker/internal/domain"
-	"33r01b/expense-tracker/internal/security"
 	"context"
 	"errors"
+	"github.com/33r01b/expense-tracker/internal/config"
+	"github.com/33r01b/expense-tracker/internal/domain"
+	"github.com/33r01b/expense-tracker/internal/security"
 	"testing"
 )
 

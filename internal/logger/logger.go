@@ -1,7 +1,7 @@
 package logger
 
 import (
-	"33r01b/expense-tracker/internal/config"
+	"github.com/33r01b/expense-tracker/internal/config"
 	"log/slog"
 	"os"
 )

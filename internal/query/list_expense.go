@@ -1,8 +1,8 @@
 package query
 
 import (
-	"33r01b/expense-tracker/internal/domain"
 	"context"
+	"github.com/33r01b/expense-tracker/internal/domain"
 )
 
 type FindExpenseByFilter struct {

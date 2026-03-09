@@ -1,7 +1,7 @@
 package auth
 
 import (
-	"33r01b/expense-tracker/internal/config"
+	"github.com/33r01b/expense-tracker/internal/config"
 	"testing"
 	"time"
 

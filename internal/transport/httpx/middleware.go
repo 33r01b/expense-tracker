@@ -1,10 +1,10 @@
 package httpx
 
 import (
-	"33r01b/expense-tracker/internal/logger"
-	"33r01b/expense-tracker/internal/security"
-	"33r01b/expense-tracker/internal/security/auth"
 	"context"
+	"github.com/33r01b/expense-tracker/internal/logger"
+	"github.com/33r01b/expense-tracker/internal/security"
+	"github.com/33r01b/expense-tracker/internal/security/auth"
 	"log/slog"
 	"net/http"
 	"strings"

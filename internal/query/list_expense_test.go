@@ -1,9 +1,9 @@
 package query
 
 import (
-	"33r01b/expense-tracker/internal/domain"
 	"context"
 	"errors"
+	"github.com/33r01b/expense-tracker/internal/domain"
 	"testing"
 	"time"
 

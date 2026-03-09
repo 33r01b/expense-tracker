@@ -1,11 +1,11 @@
 package postgres
 
 import (
-	"33r01b/expense-tracker/internal/domain"
-	"33r01b/expense-tracker/internal/query"
 	"context"
 	"errors"
 	"fmt"
+	"github.com/33r01b/expense-tracker/internal/domain"
+	"github.com/33r01b/expense-tracker/internal/query"
 	"strings"
 
 	"github.com/google/uuid"

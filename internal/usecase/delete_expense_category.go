@@ -1,8 +1,8 @@
 package usecase
 
 import (
-	"33r01b/expense-tracker/internal/security"
 	"context"
+	"github.com/33r01b/expense-tracker/internal/security"
 
 	"github.com/google/uuid"
 )

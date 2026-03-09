@@ -1,9 +1,9 @@
 package httpx
 
 import (
-	"33r01b/expense-tracker/internal/types"
 	"encoding/json"
 	"fmt"
+	"github.com/33r01b/expense-tracker/internal/types"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,7 +22,7 @@ type LoginRequest struct {
 }
 
 type CreateExpenseCategoryRequest struct {
-	Name        string `json:"name" validate:"required"`
+	Name        string  `json:"name" validate:"required"`
 	Description *string `json:"description"`
 }
 

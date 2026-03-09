@@ -1,14 +1,14 @@
 package postgres
 
 import (
-	"33r01b/expense-tracker/internal/domain"
 	"context"
 	"errors"
 	"fmt"
+	"github.com/33r01b/expense-tracker/internal/domain"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

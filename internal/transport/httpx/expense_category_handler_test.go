@@ -1,13 +1,13 @@
 package httpx
 
 import (
-	"33r01b/expense-tracker/internal/domain"
-	"33r01b/expense-tracker/internal/query"
-	"33r01b/expense-tracker/internal/security/auth"
-	"33r01b/expense-tracker/internal/usecase"
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/33r01b/expense-tracker/internal/domain"
+	"github.com/33r01b/expense-tracker/internal/query"
+	"github.com/33r01b/expense-tracker/internal/security/auth"
+	"github.com/33r01b/expense-tracker/internal/usecase"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -603,12 +603,12 @@ func TestExpenseCategoryHandler_Update(t *testing.T) {
 		}
 	})
 
-		t.Run("returns 200 and updated category response for partial update", func(t *testing.T) {
-			accountUID := uuid.New()
-			categoryUID := uuid.New()
-			now := time.Date(2026, time.March, 1, 12, 0, 0, 0, time.UTC)
+	t.Run("returns 200 and updated category response for partial update", func(t *testing.T) {
+		accountUID := uuid.New()
+		categoryUID := uuid.New()
+		now := time.Date(2026, time.March, 1, 12, 0, 0, 0, time.UTC)
 
-			handler := newExpenseCategoryHandlerForTest(
+		handler := newExpenseCategoryHandlerForTest(
 			&expenseCategoryAccountRepoMock{},
 			&expenseCategoryRepoMock{
 				getByUuidFn: func(ctx context.Context, categoryUuid uuid.UUID) (*domain.ExpenseCategory, error) {

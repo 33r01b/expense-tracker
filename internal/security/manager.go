@@ -1,11 +1,11 @@
 package security
 
 import (
-	"33r01b/expense-tracker/internal/config"
-	"33r01b/expense-tracker/internal/security/auth"
-	"33r01b/expense-tracker/internal/security/password"
 	"errors"
 	"fmt"
+	"github.com/33r01b/expense-tracker/internal/config"
+	"github.com/33r01b/expense-tracker/internal/security/auth"
+	"github.com/33r01b/expense-tracker/internal/security/password"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"

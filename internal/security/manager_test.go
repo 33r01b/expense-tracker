@@ -1,8 +1,8 @@
 package security
 
 import (
-	"33r01b/expense-tracker/internal/config"
 	"errors"
+	"github.com/33r01b/expense-tracker/internal/config"
 	"testing"
 	"time"
 

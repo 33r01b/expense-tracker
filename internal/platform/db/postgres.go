@@ -1,9 +1,9 @@
 package db
 
 import (
-	"33r01b/expense-tracker/internal/config"
 	"context"
 	"fmt"
+	"github.com/33r01b/expense-tracker/internal/config"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )

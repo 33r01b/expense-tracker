@@ -1,10 +1,10 @@
 package usecase
 
 import (
-	"33r01b/expense-tracker/internal/domain"
-	"33r01b/expense-tracker/internal/security"
-	"33r01b/expense-tracker/internal/types"
 	"context"
+	"github.com/33r01b/expense-tracker/internal/domain"
+	"github.com/33r01b/expense-tracker/internal/security"
+	"github.com/33r01b/expense-tracker/internal/types"
 	"time"
 
 	"github.com/google/uuid"
