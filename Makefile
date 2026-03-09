@@ -80,9 +80,23 @@ ci: lint test
 smoke-prep: up migrate-up
 
 smoke: check-smoke-tools smoke-prep
-	@set -e; \
-	trap 'kill $$api_pid >/dev/null 2>&1 || true' EXIT; \
-	CONFIG_PATH=.env go run ./cmd/api > "$(SMOKE_API_LOG)" 2>&1 & api_pid=$$!; \
+	@set -euo pipefail; \
+	tmp_api_bin=$$(mktemp /tmp/expense-tracker-smoke-api.XXXXXX); \
+	cleanup() { \
+		if [ -n "$${api_pid:-}" ] && kill -0 "$$api_pid" >/dev/null 2>&1; then \
+			kill "$$api_pid" >/dev/null 2>&1 || true; \
+			for i in $$(seq 1 20); do \
+				if ! kill -0 "$$api_pid" >/dev/null 2>&1; then break; fi; \
+				sleep 0.1; \
+			done; \
+			kill -9 "$$api_pid" >/dev/null 2>&1 || true; \
+			wait "$$api_pid" >/dev/null 2>&1 || true; \
+		fi; \
+		rm -f "$$tmp_api_bin"; \
+	}; \
+	trap cleanup EXIT INT TERM; \
+	CONFIG_PATH=.env go build -o "$$tmp_api_bin" ./cmd/api; \
+	CONFIG_PATH=.env "$$tmp_api_bin" > "$(SMOKE_API_LOG)" 2>&1 & api_pid=$$!; \
 	for i in $$(seq 1 30); do \
 		if curl -fsS "$(SMOKE_BASE_URL)/monitor/health" >/dev/null 2>&1; then break; fi; \
 		if [ $$i -eq 30 ]; then \

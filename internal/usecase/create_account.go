@@ -2,10 +2,10 @@ package usecase
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/logger"
 	"33r01b/expense-tracker/internal/security"
 	"context"
 	"fmt"
-	"log/slog"
 )
 
 type CreateAccountInput struct {
@@ -28,9 +28,11 @@ func NewCreateAccount(accountWriter AccountWriter, securityManager *security.Man
 }
 
 func (u CreateAccount) Execute(ctx context.Context, in CreateAccountInput) (*domain.Account, error) {
+	log := logger.FromContext(ctx)
+
 	passwordHash, err := u.securityManager.HashPassword(in.Password)
 	if err != nil {
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to hash account password: %v", err))
+		log.ErrorContext(ctx, fmt.Sprintf("failed to hash account password: %v", err))
 		return nil, err
 	}
 

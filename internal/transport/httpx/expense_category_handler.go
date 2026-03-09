@@ -2,12 +2,12 @@ package httpx
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/logger"
 	"33r01b/expense-tracker/internal/query"
 	"33r01b/expense-tracker/internal/security"
 	"33r01b/expense-tracker/internal/usecase"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"strings"
 
@@ -43,6 +43,7 @@ func NewExpenseCategoryHandler(
 
 func (h *ExpenseCategoryHandler) Create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	log := logger.FromContext(ctx)
 
 	accountUuid, ok := ParseAccountUuidFromContext(ctx)
 	if !ok {
@@ -74,7 +75,7 @@ func (h *ExpenseCategoryHandler) Create(w http.ResponseWriter, r *http.Request) 
 			WriteError(w, BadRequestError("account not found", nil))
 			return
 		default:
-			slog.ErrorContext(ctx, fmt.Sprintf("failed to create expense category: %v", err))
+			log.ErrorContext(ctx, fmt.Sprintf("failed to create expense category: %v", err))
 			WriteError(w, InternalError())
 			return
 		}
@@ -85,6 +86,7 @@ func (h *ExpenseCategoryHandler) Create(w http.ResponseWriter, r *http.Request) 
 
 func (h *ExpenseCategoryHandler) Update(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	log := logger.FromContext(ctx)
 
 	accountUuid, ok := ParseAccountUuidFromContext(ctx)
 	if !ok {
@@ -128,7 +130,7 @@ func (h *ExpenseCategoryHandler) Update(w http.ResponseWriter, r *http.Request) 
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 			return
 		default:
-			slog.ErrorContext(ctx, fmt.Sprintf("failed to update expense category: %v", err))
+			log.ErrorContext(ctx, fmt.Sprintf("failed to update expense category: %v", err))
 			WriteError(w, InternalError())
 			return
 		}
@@ -139,6 +141,7 @@ func (h *ExpenseCategoryHandler) Update(w http.ResponseWriter, r *http.Request) 
 
 func (h *ExpenseCategoryHandler) Get(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	log := logger.FromContext(ctx)
 
 	accountUuid, ok := ParseAccountUuidFromContext(ctx)
 	if !ok {
@@ -162,7 +165,7 @@ func (h *ExpenseCategoryHandler) Get(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 			return
 		default:
-			slog.ErrorContext(ctx, fmt.Sprintf("failed to get expense category: %v", err))
+			log.ErrorContext(ctx, fmt.Sprintf("failed to get expense category: %v", err))
 			WriteError(w, InternalError())
 			return
 		}
@@ -173,6 +176,7 @@ func (h *ExpenseCategoryHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 func (h *ExpenseCategoryHandler) FindByAccount(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	log := logger.FromContext(ctx)
 
 	accountUuid, ok := ParseAccountUuidFromContext(ctx)
 	if !ok {
@@ -182,7 +186,7 @@ func (h *ExpenseCategoryHandler) FindByAccount(w http.ResponseWriter, r *http.Re
 
 	cs, err := h.findByAccount.Execute(ctx, accountUuid)
 	if err != nil {
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to get list of expense category by account: %v", err))
+		log.ErrorContext(ctx, fmt.Sprintf("failed to get list of expense category by account: %v", err))
 		WriteError(w, InternalError())
 		return
 	}
@@ -192,6 +196,7 @@ func (h *ExpenseCategoryHandler) FindByAccount(w http.ResponseWriter, r *http.Re
 
 func (h *ExpenseCategoryHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	log := logger.FromContext(ctx)
 
 	accountUuid, ok := ParseAccountUuidFromContext(ctx)
 	if !ok {
@@ -215,7 +220,7 @@ func (h *ExpenseCategoryHandler) Delete(w http.ResponseWriter, r *http.Request) 
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 			return
 		default:
-			slog.ErrorContext(ctx, fmt.Sprintf("failed to delete expense category: %v", err))
+			log.ErrorContext(ctx, fmt.Sprintf("failed to delete expense category: %v", err))
 			WriteError(w, InternalError())
 			return
 		}

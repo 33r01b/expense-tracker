@@ -2,11 +2,11 @@ package httpx
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/logger"
 	"33r01b/expense-tracker/internal/query"
 	"33r01b/expense-tracker/internal/security"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"strings"
 
@@ -33,6 +33,7 @@ func NewAuthHandler(
 
 func (ah *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	log := logger.FromContext(ctx)
 
 	var req LoginRequest
 	if !DecodeJSON(w, r, &req) {
@@ -55,14 +56,14 @@ func (ah *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to login, error: %v", err))
+		log.ErrorContext(ctx, fmt.Sprintf("failed to login, error: %v", err))
 		WriteError(w, InternalError())
 		return
 	}
 
 	isSamePassword, err := ah.securityManager.ComparePassword(a.PasswordHash, req.Password)
 	if err != nil {
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to compare password for login, error: %v", err))
+		log.ErrorContext(ctx, fmt.Sprintf("failed to compare password for login, error: %v", err))
 		WriteError(w, InternalError())
 		return
 	}
@@ -74,7 +75,7 @@ func (ah *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	token, err := ah.securityManager.GenerateToken(a.Uuid)
 	if err != nil {
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to generate token for login, error: %v", err))
+		log.ErrorContext(ctx, fmt.Sprintf("failed to generate token for login, error: %v", err))
 		WriteError(w, InternalError())
 		return
 	}

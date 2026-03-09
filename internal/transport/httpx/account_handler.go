@@ -2,12 +2,12 @@ package httpx
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/logger"
 	"33r01b/expense-tracker/internal/query"
 	"33r01b/expense-tracker/internal/security"
 	"33r01b/expense-tracker/internal/usecase"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"strings"
 
@@ -37,6 +37,7 @@ func NewAccountHandler(
 
 func (h *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	log := logger.FromContext(ctx)
 
 	var req CreateAccountRequest
 	if !DecodeJSON(w, r, &req) {
@@ -59,14 +60,14 @@ func (h *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Password:  req.Password,
 	})
 	if err != nil {
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to create account: %v", err))
+		log.ErrorContext(ctx, fmt.Sprintf("failed to create account: %v", err))
 		WriteError(w, InternalError())
 		return
 	}
 
 	token, err := h.securityManager.GenerateToken(a.Uuid)
 	if err != nil {
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to generate token, after account was created: %v", err))
+		log.ErrorContext(ctx, fmt.Sprintf("failed to generate token, after account was created: %v", err))
 		WriteError(w, InternalError())
 		return
 	}
@@ -79,6 +80,7 @@ func (h *AccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 func (h *AccountHandler) Get(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	log := logger.FromContext(ctx)
 
 	accountUuid, ok := ParseAccountUuidFromContext(ctx)
 	if !ok {
@@ -94,7 +96,7 @@ func (h *AccountHandler) Get(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to get account, error: %v", err))
+		log.ErrorContext(ctx, fmt.Sprintf("failed to get account, error: %v", err))
 		WriteError(w, InternalError())
 		return
 	}

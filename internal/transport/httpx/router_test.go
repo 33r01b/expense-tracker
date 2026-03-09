@@ -8,6 +8,8 @@ import (
 	"33r01b/expense-tracker/internal/usecase"
 	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -49,9 +51,11 @@ func newRouterForTest(t *testing.T, handlerTimeout time.Duration, repo *accountR
 	ge := query.NewGetExpenseByUuid(expenseRepo)
 	lfe := query.NewFindExpenseByFilter(expenseRepo)
 	validator := NewValidator()
+	testLogger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	return NewRouter(
 		&cfg.Api,
+		testLogger,
 		sm,
 		NewMonitorHandler(isShuttingDown),
 		NewAuthHandler(gae, sm, validator),

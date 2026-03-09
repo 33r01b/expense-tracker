@@ -2,12 +2,12 @@ package httpx
 
 import (
 	"33r01b/expense-tracker/internal/domain"
+	"33r01b/expense-tracker/internal/logger"
 	"33r01b/expense-tracker/internal/query"
 	"33r01b/expense-tracker/internal/security"
 	"33r01b/expense-tracker/internal/usecase"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"strings"
 
@@ -44,6 +44,7 @@ func NewExpenseHandler(
 
 func (h *ExpenseHandler) Create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	log := logger.FromContext(ctx)
 
 	accountUuid, ok := ParseAccountUuidFromContext(ctx)
 	if !ok {
@@ -91,7 +92,7 @@ func (h *ExpenseHandler) Create(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 			return
 		default:
-			slog.ErrorContext(ctx, fmt.Sprintf("failed to create expense: %v", err))
+			log.ErrorContext(ctx, fmt.Sprintf("failed to create expense: %v", err))
 			WriteError(w, InternalError())
 			return
 		}
@@ -102,6 +103,7 @@ func (h *ExpenseHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 func (h *ExpenseHandler) Update(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	log := logger.FromContext(ctx)
 
 	accountUuid, ok := ParseAccountUuidFromContext(ctx)
 	if !ok {
@@ -153,7 +155,7 @@ func (h *ExpenseHandler) Update(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 			return
 		default:
-			slog.ErrorContext(ctx, fmt.Sprintf("failed to update expense: %v", err))
+			log.ErrorContext(ctx, fmt.Sprintf("failed to update expense: %v", err))
 			WriteError(w, InternalError())
 			return
 		}
@@ -164,6 +166,7 @@ func (h *ExpenseHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 func (h *ExpenseHandler) Get(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	log := logger.FromContext(ctx)
 
 	accountUuid, ok := ParseAccountUuidFromContext(ctx)
 	if !ok {
@@ -187,7 +190,7 @@ func (h *ExpenseHandler) Get(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 			return
 		default:
-			slog.ErrorContext(ctx, fmt.Sprintf("failed to get expense: %v", err))
+			log.ErrorContext(ctx, fmt.Sprintf("failed to get expense: %v", err))
 			WriteError(w, InternalError())
 			return
 		}
@@ -198,6 +201,7 @@ func (h *ExpenseHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 func (h *ExpenseHandler) Filter(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	log := logger.FromContext(ctx)
 
 	currentAccountUuid, ok := ParseAccountUuidFromContext(ctx)
 	if !ok {
@@ -229,7 +233,7 @@ func (h *ExpenseHandler) Filter(w http.ResponseWriter, r *http.Request) {
 		},
 	)
 	if err != nil {
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to filter expenses: %v", err))
+		log.ErrorContext(ctx, fmt.Sprintf("failed to filter expenses: %v", err))
 		WriteError(w, InternalError())
 		return
 	}
@@ -239,6 +243,7 @@ func (h *ExpenseHandler) Filter(w http.ResponseWriter, r *http.Request) {
 
 func (h *ExpenseHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	log := logger.FromContext(ctx)
 
 	currentAccountUuid, ok := ParseAccountUuidFromContext(ctx)
 	if !ok {
@@ -262,7 +267,7 @@ func (h *ExpenseHandler) Delete(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, ForbiddenError(http.StatusText(http.StatusForbidden), nil))
 			return
 		default:
-			slog.ErrorContext(ctx, fmt.Sprintf("failed to delete expense: %v", err))
+			log.ErrorContext(ctx, fmt.Sprintf("failed to delete expense: %v", err))
 			WriteError(w, InternalError())
 			return
 		}

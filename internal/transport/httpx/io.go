@@ -1,13 +1,13 @@
 package httpx
 
 import (
+	"33r01b/expense-tracker/internal/logger"
 	"33r01b/expense-tracker/internal/security/auth"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"mime"
 	"net/http"
 
@@ -40,19 +40,20 @@ func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 }
 
 func ParseUuidFromURLParam(w http.ResponseWriter, r *http.Request, key string) (uuid.UUID, bool) {
-	ctx := r.Context()
 	var zero uuid.UUID
+	ctx := r.Context()
+	log := logger.FromContext(ctx)
 
 	u := chi.URLParam(r, key)
 	if u == "" {
-		slog.ErrorContext(ctx, "failed to determine uuid")
+		log.ErrorContext(ctx, "failed to determine uuid")
 		WriteError(w, InternalError())
 		return zero, false
 	}
 
 	uid, err := uuid.Parse(u)
 	if err != nil {
-		slog.ErrorContext(ctx, fmt.Sprintf("failed to parse uuid: %v", err))
+		log.ErrorContext(ctx, fmt.Sprintf("failed to parse uuid: %v", err))
 		WriteError(w, BadRequestError("invalid uuid", nil))
 		return zero, false
 	}
@@ -62,10 +63,11 @@ func ParseUuidFromURLParam(w http.ResponseWriter, r *http.Request, key string) (
 
 func ParseAccountUuidFromContext(ctx context.Context) (uuid.UUID, bool) {
 	var zero uuid.UUID
+	log := logger.FromContext(ctx)
 
 	accountUuid, ok := ctx.Value(auth.AccountUuidContextKey).(uuid.UUID)
 	if !ok {
-		slog.ErrorContext(ctx, "account uuid missing or invalid type in context")
+		log.ErrorContext(ctx, "account uuid missing or invalid type in context")
 		return zero, false
 	}
 

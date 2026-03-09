@@ -2,6 +2,7 @@ package app
 
 import (
 	"33r01b/expense-tracker/internal/config"
+	"33r01b/expense-tracker/internal/logger"
 	"33r01b/expense-tracker/internal/platform/db"
 	"33r01b/expense-tracker/internal/platform/httpserver"
 	"33r01b/expense-tracker/internal/query"
@@ -59,6 +60,7 @@ func New(cfg *config.Config) (*App, error) {
 	getExpenseByUuidQuery := query.NewGetExpenseByUuid(expenseRepo)
 	findExpenseByFilterQuery := query.NewFindExpenseByFilter(expenseRepo)
 	validator := httpx.NewValidator()
+	mainLogger := logger.New(cfg.App)
 
 	a := &App{
 		cfg:              cfg,
@@ -68,6 +70,7 @@ func New(cfg *config.Config) (*App, error) {
 
 	r := httpx.NewRouter(
 		&cfg.Api,
+		mainLogger,
 		securityManager,
 		httpx.NewMonitorHandler(&a.isShuttingDown),
 		httpx.NewAuthHandler(getAccountByEmailQuery, securityManager, validator),

@@ -3,6 +3,7 @@ package httpx
 import (
 	"33r01b/expense-tracker/internal/config"
 	"33r01b/expense-tracker/internal/security"
+	"log/slog"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -17,6 +18,7 @@ type Route struct {
 
 func NewRouter(
 	apiConfig *config.ApiConfig,
+	mainLogger *slog.Logger,
 	securityManager *security.Manager,
 	monitorHandler *MonitorHandler,
 	authHandler *AuthHandler,
@@ -25,11 +27,11 @@ func NewRouter(
 	expenseHandler *ExpenseHandler,
 ) http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.RequestID)
 	r.Use(middleware.RealIP)
 	r.Use(middleware.Timeout(apiConfig.HandlerTimeout))
+	r.Use(LoggingMiddleware(mainLogger))
 
 	r.Route("/monitor", func(r chi.Router) {
 		r.Get("/health", monitorHandler.Health)
