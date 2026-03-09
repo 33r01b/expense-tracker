@@ -13,7 +13,6 @@ import (
 type UpdateExpenseCategory struct {
 	categoryWriter ExpenseCategoryWriter
 	categoryReader ExpenseCategoryReader
-	accountReader  AccountReader
 }
 
 type UpdateExpenseCategoryInput struct {
@@ -26,12 +25,10 @@ type UpdateExpenseCategoryInput struct {
 func NewUpdateExpenseCategory(
 	categoryWriter ExpenseCategoryWriter,
 	categoryReader ExpenseCategoryReader,
-	accountReader AccountReader,
 ) *UpdateExpenseCategory {
 	return &UpdateExpenseCategory{
 		categoryWriter: categoryWriter,
 		categoryReader: categoryReader,
-		accountReader:  accountReader,
 	}
 }
 

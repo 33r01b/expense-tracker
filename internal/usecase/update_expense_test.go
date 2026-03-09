@@ -53,17 +53,6 @@ func (m *updateExpenseCategoryReaderForExpenseMock) GetByUuid(ctx context.Contex
 	return nil, nil
 }
 
-type updateExpenseAccountReaderMock struct {
-	getByUuidFn func(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error)
-}
-
-func (m *updateExpenseAccountReaderMock) GetByUuid(ctx context.Context, accountUuid uuid.UUID) (*domain.Account, error) {
-	if m.getByUuidFn != nil {
-		return m.getByUuidFn(ctx, accountUuid)
-	}
-	return nil, nil
-}
-
 func TestUpdateExpense_Execute_Success(t *testing.T) {
 	ctx := context.Background()
 	accountUuid := uuid.New()
@@ -115,7 +104,7 @@ func TestUpdateExpense_Execute_Success(t *testing.T) {
 		},
 	}
 
-	uc := NewUpdateExpense(reader, writer, categoryReader, &updateExpenseAccountReaderMock{})
+	uc := NewUpdateExpense(reader, writer, categoryReader)
 
 	beforeUpdate := time.Now().UTC().Truncate(time.Microsecond)
 	updated, err := uc.Execute(ctx, UpdateExpenseInput{
@@ -189,7 +178,7 @@ func TestUpdateExpense_Execute_Forbidden(t *testing.T) {
 		},
 	}
 
-	uc := NewUpdateExpense(reader, writer, &updateExpenseCategoryReaderForExpenseMock{}, &updateExpenseAccountReaderMock{})
+	uc := NewUpdateExpense(reader, writer, &updateExpenseCategoryReaderForExpenseMock{})
 
 	updated, err := uc.Execute(ctx, UpdateExpenseInput{AccountUuid: accountUuid, ExpenseUuid: expenseUuid, Amount: &amount})
 	if !errors.Is(err, security.ErrForbidden) {
@@ -216,7 +205,7 @@ func TestUpdateExpense_Execute_GetByUuidError(t *testing.T) {
 		},
 	}
 
-	uc := NewUpdateExpense(reader, &updateExpenseWriterMock{}, &updateExpenseCategoryReaderForExpenseMock{}, &updateExpenseAccountReaderMock{})
+	uc := NewUpdateExpense(reader, &updateExpenseWriterMock{}, &updateExpenseCategoryReaderForExpenseMock{})
 
 	updated, err := uc.Execute(ctx, UpdateExpenseInput{AccountUuid: accountUuid, ExpenseUuid: expenseUuid, Name: &name})
 	if !errors.Is(err, wantErr) {
@@ -245,7 +234,7 @@ func TestUpdateExpense_Execute_RepoError(t *testing.T) {
 		},
 	}
 
-	uc := NewUpdateExpense(reader, writer, &updateExpenseCategoryReaderForExpenseMock{}, &updateExpenseAccountReaderMock{})
+	uc := NewUpdateExpense(reader, writer, &updateExpenseCategoryReaderForExpenseMock{})
 
 	updated, err := uc.Execute(ctx, UpdateExpenseInput{AccountUuid: accountUuid, ExpenseUuid: expenseUuid, Name: &name})
 	if !errors.Is(err, wantErr) {
@@ -281,7 +270,7 @@ func TestUpdateExpense_Execute_ForbiddenCategory(t *testing.T) {
 		},
 	}
 
-	uc := NewUpdateExpense(reader, writer, categoryReader, &updateExpenseAccountReaderMock{})
+	uc := NewUpdateExpense(reader, writer, categoryReader)
 
 	updated, err := uc.Execute(ctx, UpdateExpenseInput{
 		AccountUuid: accountUuid,
@@ -320,7 +309,7 @@ func TestUpdateExpense_Execute_DescriptionNormalizationAndCopy(t *testing.T) {
 		},
 	}
 	writer := &updateExpenseWriterMock{}
-	uc := NewUpdateExpense(reader, writer, &updateExpenseCategoryReaderForExpenseMock{}, &updateExpenseAccountReaderMock{})
+	uc := NewUpdateExpense(reader, writer, &updateExpenseCategoryReaderForExpenseMock{})
 
 	updated, err := uc.Execute(ctx, UpdateExpenseInput{
 		AccountUuid: accountUuid,

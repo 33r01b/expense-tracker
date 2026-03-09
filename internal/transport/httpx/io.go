@@ -46,8 +46,8 @@ func ParseUuidFromURLParam(w http.ResponseWriter, r *http.Request, key string) (
 
 	u := chi.URLParam(r, key)
 	if u == "" {
-		log.ErrorContext(ctx, "failed to determine uuid")
-		WriteError(w, InternalError())
+		log.ErrorContext(ctx, "missing uuid in url params")
+		WriteError(w, BadRequestError("invalid uuid", nil))
 		return zero, false
 	}
 

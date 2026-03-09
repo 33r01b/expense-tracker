@@ -40,13 +40,13 @@ func newRouterForTest(t *testing.T, handlerTimeout time.Duration, repo *accountR
 	gaq := query.NewGetAccountByUuid(repo)
 	categoryRepo := &expenseCategoryRepoMock{}
 	cec := usecase.NewCreateExpenseCategory(categoryRepo, repo)
-	uec := usecase.NewUpdateExpenseCategory(categoryRepo, categoryRepo, repo)
+	uec := usecase.NewUpdateExpenseCategory(categoryRepo, categoryRepo)
 	dec := usecase.NewDeleteExpenseCategory(categoryRepo, categoryRepo)
 	gecq := query.NewGetExpenseCategoryByUuid(categoryRepo)
 	lecaq := query.NewFindExpenseCategoryByAccount(categoryRepo)
 	expenseRepo := &routerExpenseRepoMock{}
 	ce := usecase.NewCreateExpense(expenseRepo, categoryRepo, repo)
-	ue := usecase.NewUpdateExpense(expenseRepo, expenseRepo, categoryRepo, repo)
+	ue := usecase.NewUpdateExpense(expenseRepo, expenseRepo, categoryRepo)
 	de := usecase.NewDeleteExpense(expenseRepo, expenseRepo)
 	ge := query.NewGetExpenseByUuid(expenseRepo)
 	lfe := query.NewFindExpenseByFilter(expenseRepo)

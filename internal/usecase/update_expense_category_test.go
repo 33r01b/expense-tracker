@@ -80,7 +80,7 @@ func TestUpdateExpenseCategory_Execute_Success(t *testing.T) {
 		},
 	}
 
-	uc := NewUpdateExpenseCategory(writer, reader, nil)
+	uc := NewUpdateExpenseCategory(writer, reader)
 
 	beforeUpdate := time.Now().UTC().Truncate(time.Microsecond)
 	gotCategory, err := uc.Execute(ctx, UpdateExpenseCategoryInput{
@@ -148,7 +148,7 @@ func TestUpdateExpenseCategory_Execute_Partial(t *testing.T) {
 		},
 	}
 
-	uc := NewUpdateExpenseCategory(writer, reader, nil)
+	uc := NewUpdateExpenseCategory(writer, reader)
 
 	gotCategory, err := uc.Execute(ctx, UpdateExpenseCategoryInput{
 		AccountUuid:  accountUuid,
@@ -199,7 +199,7 @@ func TestUpdateExpenseCategory_Execute_Forbidden(t *testing.T) {
 		},
 	}
 
-	uc := NewUpdateExpenseCategory(writer, reader, nil)
+	uc := NewUpdateExpenseCategory(writer, reader)
 
 	gotCategory, err := uc.Execute(ctx, UpdateExpenseCategoryInput{AccountUuid: accountUuid, CategoryUuid: categoryUuid, Name: &name})
 	if !errors.Is(err, security.ErrForbidden) {
@@ -227,7 +227,7 @@ func TestUpdateExpenseCategory_Execute_GetByUuidError(t *testing.T) {
 		},
 	}
 
-	uc := NewUpdateExpenseCategory(writer, reader, nil)
+	uc := NewUpdateExpenseCategory(writer, reader)
 
 	gotCategory, err := uc.Execute(ctx, UpdateExpenseCategoryInput{AccountUuid: accountUuid, CategoryUuid: categoryUuid, Name: &name})
 	if !errors.Is(err, wantErr) {
@@ -259,7 +259,7 @@ func TestUpdateExpenseCategory_Execute_RepoError(t *testing.T) {
 		},
 	}
 
-	uc := NewUpdateExpenseCategory(writer, reader, nil)
+	uc := NewUpdateExpenseCategory(writer, reader)
 
 	gotCategory, err := uc.Execute(ctx, UpdateExpenseCategoryInput{AccountUuid: accountUuid, CategoryUuid: categoryUuid, Name: &name})
 	if !errors.Is(err, wantErr) {

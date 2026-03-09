@@ -98,7 +98,7 @@ func newExpenseHandlerWithCategoryRepo(
 
 	return NewExpenseHandler(
 		usecase.NewCreateExpense(expenseRepo, categoryRepo, accountRepo),
-		usecase.NewUpdateExpense(expenseRepo, expenseRepo, categoryRepo, accountRepo),
+		usecase.NewUpdateExpense(expenseRepo, expenseRepo, categoryRepo),
 		usecase.NewDeleteExpense(expenseRepo, expenseRepo),
 		query.NewGetExpenseByUuid(expenseRepo),
 		query.NewFindExpenseByFilter(expenseRepo),

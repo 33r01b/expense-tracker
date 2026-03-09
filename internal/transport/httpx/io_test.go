@@ -146,7 +146,7 @@ func TestParseUUIDFromURLParam(t *testing.T) {
 			key:        "id",
 			setupParam: false,
 			wantOK:     false,
-			wantStatus: http.StatusInternalServerError,
+			wantStatus: http.StatusBadRequest,
 		},
 		{
 			name:       "invalid uuid in url param",

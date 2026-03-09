@@ -44,21 +44,8 @@ func New(cfg *config.Config) (*App, error) {
 
 	securityManager := security.NewManager(&cfg.Security)
 	accountRepo := postgres.NewAccountRepository(pool)
-	createAccountUseCase := usecase.NewCreateAccount(accountRepo, securityManager)
-	getAccountByEmailQuery := query.NewGetAccountByEmail(accountRepo)
-	getAccountByUuidQuery := query.NewGetAccountByUuid(accountRepo)
 	categoryRepo := postgres.NewExpenseCategoryRepository(pool)
-	createExpenseCategoryUseCase := usecase.NewCreateExpenseCategory(categoryRepo, accountRepo)
-	updateExpenseCategoryUseCase := usecase.NewUpdateExpenseCategory(categoryRepo, categoryRepo, accountRepo)
-	deleteExpenseCategoryUseCase := usecase.NewDeleteExpenseCategory(categoryRepo, categoryRepo)
-	getExpenseCategoryByUuidQuery := query.NewGetExpenseCategoryByUuid(categoryRepo)
-	findExpenseCategoryByAccountQuery := query.NewFindExpenseCategoryByAccount(categoryRepo)
 	expenseRepo := postgres.NewExpenseRepository(pool)
-	createExpenseUseCase := usecase.NewCreateExpense(expenseRepo, categoryRepo, accountRepo)
-	updateExpenseUseCase := usecase.NewUpdateExpense(expenseRepo, expenseRepo, categoryRepo, accountRepo)
-	deleteExpenseUseCase := usecase.NewDeleteExpense(expenseRepo, expenseRepo)
-	getExpenseByUuidQuery := query.NewGetExpenseByUuid(expenseRepo)
-	findExpenseByFilterQuery := query.NewFindExpenseByFilter(expenseRepo)
 	validator := httpx.NewValidator()
 	mainLogger := logger.New(cfg.App)
 
@@ -73,22 +60,31 @@ func New(cfg *config.Config) (*App, error) {
 		mainLogger,
 		securityManager,
 		httpx.NewMonitorHandler(&a.isShuttingDown),
-		httpx.NewAuthHandler(getAccountByEmailQuery, securityManager, validator),
-		httpx.NewAccountHandler(createAccountUseCase, getAccountByUuidQuery, securityManager, validator),
+		httpx.NewAuthHandler(
+			query.NewGetAccountByEmail(accountRepo),
+			securityManager,
+			validator,
+		),
+		httpx.NewAccountHandler(
+			usecase.NewCreateAccount(accountRepo, securityManager),
+			query.NewGetAccountByUuid(accountRepo),
+			securityManager,
+			validator,
+		),
 		httpx.NewExpenseCategoryHandler(
-			createExpenseCategoryUseCase,
-			updateExpenseCategoryUseCase,
-			deleteExpenseCategoryUseCase,
-			getExpenseCategoryByUuidQuery,
-			findExpenseCategoryByAccountQuery,
+			usecase.NewCreateExpenseCategory(categoryRepo, accountRepo),
+			usecase.NewUpdateExpenseCategory(categoryRepo, categoryRepo),
+			usecase.NewDeleteExpenseCategory(categoryRepo, categoryRepo),
+			query.NewGetExpenseCategoryByUuid(categoryRepo),
+			query.NewFindExpenseCategoryByAccount(categoryRepo),
 			validator,
 		),
 		httpx.NewExpenseHandler(
-			createExpenseUseCase,
-			updateExpenseUseCase,
-			deleteExpenseUseCase,
-			getExpenseByUuidQuery,
-			findExpenseByFilterQuery,
+			usecase.NewCreateExpense(expenseRepo, categoryRepo, accountRepo),
+			usecase.NewUpdateExpense(expenseRepo, expenseRepo, categoryRepo),
+			usecase.NewDeleteExpense(expenseRepo, expenseRepo),
+			query.NewGetExpenseByUuid(expenseRepo),
+			query.NewFindExpenseByFilter(expenseRepo),
 			validator,
 		),
 	)

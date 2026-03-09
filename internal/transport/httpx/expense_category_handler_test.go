@@ -85,7 +85,7 @@ func newExpenseCategoryHandlerForTest(
 	categoryRepo *expenseCategoryRepoMock,
 ) *ExpenseCategoryHandler {
 	createUseCase := usecase.NewCreateExpenseCategory(categoryRepo, accountRepo)
-	updateUseCase := usecase.NewUpdateExpenseCategory(categoryRepo, categoryRepo, accountRepo)
+	updateUseCase := usecase.NewUpdateExpenseCategory(categoryRepo, categoryRepo)
 	deleteUseCase := usecase.NewDeleteExpenseCategory(categoryRepo, categoryRepo)
 	getByUuidQuery := query.NewGetExpenseCategoryByUuid(categoryRepo)
 	listByAccountQuery := query.NewFindExpenseCategoryByAccount(categoryRepo)

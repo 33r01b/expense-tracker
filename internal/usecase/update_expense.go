@@ -14,20 +14,17 @@ type UpdateExpense struct {
 	expenseReader  ExpenseReader
 	expenseWriter  ExpenseWriter
 	categoryReader ExpenseCategoryReader
-	accountReader  AccountReader
 }
 
 func NewUpdateExpense(
 	expenseReader ExpenseReader,
 	expenseWriter ExpenseWriter,
 	categoryReader ExpenseCategoryReader,
-	accountReader AccountReader,
 ) *UpdateExpense {
 	return &UpdateExpense{
 		expenseReader:  expenseReader,
 		expenseWriter:  expenseWriter,
 		categoryReader: categoryReader,
-		accountReader:  accountReader,
 	}
 }
 
